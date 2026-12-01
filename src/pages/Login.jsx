@@ -4,7 +4,9 @@ import { supabase } from '../lib/supabaseClient'
 export default function Login({ initialMode = 'login', onPasswordUpdated }) {
   const [mode, setMode] = useState(initialMode) // 'login' | 'signup' | 'forgot' | 'verify_otp' | 'new_password'
   const [displayName, setDisplayName] = useState('')
+  const [mobileNo, setMobileNo] = useState('')
   const [email, setEmail] = useState('')
+  const [otpChannel, setOtpChannel] = useState('email') // 'email' | 'mobile'
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
   const [otp, setOtp] = useState('')
@@ -36,12 +38,9 @@ export default function Login({ initialMode = 'login', onPasswordUpdated }) {
       password,
     })
     if (authError) {
-      const msg = authError.message.toLowerCase()
-      if (msg.includes('email not confirmed')) {
+      if (authError.message.toLowerCase().includes('email not confirmed')) {
         setNeedsConfirm(true)
         setError('Email not confirmed yet. Check your inbox or resend confirmation below.')
-      } else if (msg.includes('invalid login credentials')) {
-        setError('Invalid email or password. If you are a new user, please use the Sign Up tab first (or reset via Forgot password).')
       } else {
         setError(authError.message)
       }
@@ -81,6 +80,7 @@ export default function Login({ initialMode = 'login', onPasswordUpdated }) {
       options: {
         data: {
           display_name: displayName.trim() || email.trim().split('@')[0],
+          mobile_no: mobileNo.trim() || null,
         },
       },
     })
@@ -102,6 +102,17 @@ export default function Login({ initialMode = 'login', onPasswordUpdated }) {
     setError('')
     setInfo('')
 
+    if (otpChannel === 'mobile') {
+      const { error: smsError } = await supabase.auth.signInWithOtp({
+        phone: mobileNo.trim(),
+      })
+      setBusy(false)
+      if (smsError) return setError(smsError.message)
+      setInfo('OTP sent to your mobile number. Enter the 6-digit OTP below.')
+      setMode('verify_otp')
+      return
+    }
+
     const { error: resetError } = await supabase.auth.resetPasswordForEmail(email.trim(), {
       redirectTo: window.location.origin,
     })
@@ -119,11 +130,12 @@ export default function Login({ initialMode = 'login', onPasswordUpdated }) {
     setError('')
     setInfo('')
 
-    const { error: otpError } = await supabase.auth.verifyOtp({
-      email: email.trim(),
-      token: otp.trim(),
-      type: 'recovery',
-    })
+    const verifyPayload =
+      otpChannel === 'mobile'
+        ? { phone: mobileNo.trim(), token: otp.trim(), type: 'sms' }
+        : { email: email.trim(), token: otp.trim(), type: 'recovery' }
+
+    const { error: otpError } = await supabase.auth.verifyOtp(verifyPayload)
     setBusy(false)
 
     if (otpError) return setError(otpError.message)
@@ -230,6 +242,12 @@ export default function Login({ initialMode = 'login', onPasswordUpdated }) {
             required
           />
           <input
+            type="tel"
+            placeholder="Mobile Number (e.g. +919876543210)"
+            value={mobileNo}
+            onChange={(e) => setMobileNo(e.target.value)}
+          />
+          <input
             type="email"
             placeholder="Email"
             value={email}
@@ -269,14 +287,40 @@ export default function Login({ initialMode = 'login', onPasswordUpdated }) {
 
       {mode === 'forgot' && (
         <form className="form" onSubmit={handleSendOtp}>
-          <p className="muted">Enter your registered email to receive a password reset OTP.</p>
-          <input
-            type="email"
-            placeholder="Registered Email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
-          />
+          <p className="muted">Choose where to receive your password reset OTP:</p>
+          <div className="auth-tabs">
+            <button
+              type="button"
+              className={otpChannel === 'email' ? 'tab-btn active' : 'tab-btn'}
+              onClick={() => setOtpChannel('email')}
+            >
+              Email OTP
+            </button>
+            <button
+              type="button"
+              className={otpChannel === 'mobile' ? 'tab-btn active' : 'tab-btn'}
+              onClick={() => setOtpChannel('mobile')}
+            >
+              Mobile OTP
+            </button>
+          </div>
+          {otpChannel === 'email' ? (
+            <input
+              type="email"
+              placeholder="Registered Email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+            />
+          ) : (
+            <input
+              type="tel"
+              placeholder="Registered Mobile (+919876543210)"
+              value={mobileNo}
+              onChange={(e) => setMobileNo(e.target.value)}
+              required
+            />
+          )}
           <button type="submit" disabled={busy}>
             {busy ? 'Sending OTP...' : 'Send OTP'}
           </button>
@@ -292,7 +336,9 @@ export default function Login({ initialMode = 'login', onPasswordUpdated }) {
 
       {mode === 'verify_otp' && (
         <form className="form" onSubmit={handleVerifyOtp}>
-          <p className="muted">Enter the 6-digit OTP sent to <b>{email}</b>.</p>
+          <p className="muted">
+            Enter the 6-digit OTP sent to <b>{otpChannel === 'mobile' ? mobileNo : email}</b>.
+          </p>
           <input
             type="text"
             inputMode="numeric"

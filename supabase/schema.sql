@@ -44,13 +44,20 @@ create policy "own budgets" on public.budgets
   using (user_id = auth.uid())
   with check (user_id = auth.uid());
 
--- 4. PROFILES TABLE (Multi-user display name & email)
+-- 4. PROFILES TABLE (Multi-user display name, email, mobile_no)
+-- Note: Passwords are stored securely (hashed) in Supabase auth.users so auth.uid() & RLS work.
 create table if not exists public.profiles (
   id uuid primary key references auth.users on delete cascade,
   email text,
+  mobile_no text,
   display_name text,
+  password_updated_at timestamptz default now(),
   created_at timestamptz default now()
 );
+
+-- Safe migrations if profiles table already exists
+alter table public.profiles add column if not exists mobile_no text;
+alter table public.profiles add column if not exists password_updated_at timestamptz default now();
 
 alter table public.profiles enable row level security;
 
@@ -74,13 +81,16 @@ security definer
 set search_path = public
 as $$
 begin
-  insert into public.profiles (id, email, display_name)
+  insert into public.profiles (id, email, mobile_no, display_name)
   values (
     new.id,
     new.email,
+    new.raw_user_meta_data->>'mobile_no',
     coalesce(new.raw_user_meta_data->>'display_name', split_part(new.email, '@', 1))
   )
-  on conflict (id) do nothing;
+  on conflict (id) do update
+    set mobile_no = coalesce(excluded.mobile_no, public.profiles.mobile_no),
+        display_name = coalesce(excluded.display_name, public.profiles.display_name);
   return new;
 end;
 $$;
@@ -94,6 +104,63 @@ create trigger on_auth_user_created
 insert into public.profiles (id, email, display_name)
 select id, email, split_part(email, '@', 1) from auth.users
 on conflict (id) do nothing;
+
+-- 5. OTP CODES TABLE (Stores per-user generated OTPs for Email / Mobile verification)
+create table if not exists public.otp_codes (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid references auth.users on delete cascade,
+  email text,
+  mobile_no text,
+  channel text not null check (channel in ('email', 'mobile')),
+  otp_code text not null,
+  verified boolean default false,
+  expires_at timestamptz not null default (now() + interval '10 minutes'),
+  created_at timestamptz default now()
+);
+
+alter table public.otp_codes enable row level security;
+
+drop policy if exists "read own otps" on public.otp_codes;
+create policy "read own otps" on public.otp_codes
+  for select using (user_id = auth.uid());
+
+-- Generate a 6-digit OTP for a user (used by Edge Function / SMS/Email provider)
+create or replace function public.generate_user_otp(p_identifier text, p_channel text)
+returns table (otp_id uuid, expires_at timestamptz)
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_user public.profiles%rowtype;
+  v_code text;
+  v_id uuid;
+  v_exp timestamptz;
+begin
+  if p_channel not in ('email', 'mobile') then
+    raise exception 'Invalid channel';
+  end if;
+
+  select * into v_user
+  from public.profiles
+  where (p_channel = 'email' and lower(email) = lower(trim(p_identifier)))
+     or (p_channel = 'mobile' and mobile_no = trim(p_identifier))
+  limit 1;
+
+  if v_user.id is null then
+    raise exception 'No account found for this %', p_channel;
+  end if;
+
+  v_code := lpad(floor(random() * 1000000)::int::text, 6, '0');
+  v_exp := now() + interval '10 minutes';
+
+  insert into public.otp_codes (user_id, email, mobile_no, channel, otp_code, expires_at)
+  values (v_user.id, v_user.email, v_user.mobile_no, p_channel, v_code, v_exp)
+  returning id into v_id;
+
+  return query select v_id, v_exp;
+end;
+$$;
 
 -- 5. OPTIONAL: AUTO-ADD RECURRING EXPENSES ON 1ST OF EVERY MONTH
 -- First enable pg_cron in Supabase Dashboard -> Database -> Extensions -> pg_cron
