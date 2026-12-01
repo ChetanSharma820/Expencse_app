@@ -96,14 +96,14 @@ export default function Dashboard({ selectedMonth, globalSearch = '', onAlertsCh
   const prevExp = totalAmount(prevExpenses)
   const expDelta = pctChange(totalExp, prevExp)
 
-  const totalSavings = totalInc - totalExp
-  const prevSavings = prevInc - prevExp
-  const savDelta = pctChange(totalSavings, prevSavings)
+  // This month remaining = Total Income - Total Expenses
+  const remainingAmount = totalInc - totalExp
+  // Savings = Last month's remaining amount (prevMonth Income - prevMonth Expenses)
+  const lastMonthSavings = prevInc - prevExp
 
   const status = budgetStatus(expenses, budgets)
   const totalLimit = status.reduce((s, b) => s + b.limit, 0)
   const budgetLeft = totalLimit - totalExp
-  const budgetPctLeft = totalLimit === 0 ? 0 : Math.round((budgetLeft / totalLimit) * 100)
 
   const unused = findUnused(latestByTitle(recurring), threshold)
   const share = typeShare(expenses)
@@ -150,22 +150,27 @@ export default function Dashboard({ selectedMonth, globalSearch = '', onAlertsCh
               <PiggyBank size={18} />
             </span>
           </div>
-          <h2 className="stat-value text-primary">{inr(totalSavings)}</h2>
+          <h2 className={`stat-value ${lastMonthSavings < 0 ? 'text-danger' : 'text-primary'}`}>
+            {inr(lastMonthSavings)}
+          </h2>
           <span className="stat-sub">
-            {savDelta >= 0 ? `+${savDelta}%` : `${savDelta}%`} vs last month
+            Last month remaining ({prevMonth(month)})
           </span>
         </div>
 
         <div className="stat-card accent-purple">
           <div className="stat-top">
-            <span className="stat-label">Remaining Budget</span>
+            <span className="stat-label">Remaining Amount</span>
             <span className="stat-icon icon-purple">
               <ShieldCheck size={18} />
             </span>
           </div>
-          <h2 className={`stat-value ${budgetLeft < 0 ? 'text-danger' : ''}`}>{inr(budgetLeft)}</h2>
+          <h2 className={`stat-value ${remainingAmount < 0 ? 'text-danger' : ''}`}>
+            {inr(remainingAmount)}
+          </h2>
           <span className="stat-sub">
-            {totalLimit > 0 ? `${budgetPctLeft}% of ${inr(totalLimit)} left` : 'No budget set'}
+            Income − Expenses ({month})
+            {totalLimit > 0 ? ` • Budget left: ${inr(budgetLeft)}` : ''}
           </span>
         </div>
       </div>

@@ -163,7 +163,7 @@ export default function IncomeCalendar() {
           <h2 className="text-danger">{inr(totalExpense)}</h2>
         </div>
         <div className="card stat">
-          <small>Net Balance</small>
+          <small>Remaining Amount</small>
           <h2 className={netBalance < 0 ? 'text-danger' : 'text-success'}>{inr(netBalance)}</h2>
         </div>
       </div>
