@@ -71,10 +71,7 @@ function Layout({
 
       <aside className={`sidebar ${sidebarOpen ? 'open' : ''}`}>
         <div className="sidebar-brand">
-          <div className="brand-icon">
-            <Wallet size={18} />
-          </div>
-          <span className="brand-name">My Expense Manager</span>
+          <img src="/logo.png" alt="My Expense Manager" className="sidebar-logo-img" />
           <button
             type="button"
             className="menu-toggle"

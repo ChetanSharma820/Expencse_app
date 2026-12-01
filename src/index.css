@@ -82,9 +82,26 @@ body {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 4px 10px 18px;
+  padding: 2px 6px 14px;
   border-bottom: 1px solid var(--border);
   margin-bottom: 14px;
+}
+
+.sidebar-logo-img {
+  width: 100%;
+  max-width: 190px;
+  height: auto;
+  display: block;
+  object-fit: contain;
+}
+
+.login-logo-img {
+  width: 100%;
+  max-width: 230px;
+  height: auto;
+  display: block;
+  margin: 0 auto 14px;
+  object-fit: contain;
 }
 
 .brand-icon {

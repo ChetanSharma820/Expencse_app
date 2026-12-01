@@ -211,7 +211,7 @@ export default function Login({ initialMode = 'login', onPasswordUpdated }) {
 
   return (
     <div className="login card">
-      <h2>Expense Tracker</h2>
+      <img src="/logo.png" alt="My Expense Manager" className="login-logo-img" />
 
       {(mode === 'login' || mode === 'signup') && (
         <div className="auth-tabs">
