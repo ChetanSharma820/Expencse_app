@@ -1,28 +1,35 @@
 import { useCallback, useEffect, useState } from 'react'
+import { TrendingUp, TrendingDown, PiggyBank, ShieldCheck } from 'lucide-react'
 import { supabase } from '../lib/supabaseClient'
 import {
   currentMonth,
   monthRange,
+  prevMonth,
+  pctChange,
   sixMonthsStart,
   totalAmount,
   byCategory,
-  byMonth,
+  monthlyIncomeExpenseSeries,
   budgetStatus,
   findUnused,
   latestByTitle,
   typeShare,
-  exportExpensesCsv,
   inr,
 } from '../utils/calc'
 import UnusedCard from '../components/UnusedCard'
 import BudgetBar from '../components/BudgetBar'
 import Charts from '../components/Charts'
+import ExpenseTable from '../components/ExpenseTable'
 
-export default function Dashboard() {
+export default function Dashboard({ selectedMonth, globalSearch = '', onAlertsChange }) {
+  const month = selectedMonth || currentMonth()
   const [expenses, setExpenses] = useState([])
+  const [prevExpenses, setPrevExpenses] = useState([])
   const [incomes, setIncomes] = useState([])
+  const [prevIncomes, setPrevIncomes] = useState([])
   const [udhaar, setUdhaar] = useState([])
-  const [history, setHistory] = useState([])
+  const [historyExp, setHistoryExp] = useState([])
+  const [historyInc, setHistoryInc] = useState([])
   const [budgets, setBudgets] = useState([])
   const [recurring, setRecurring] = useState([])
   const [threshold, setThreshold] = useState(30)
@@ -31,35 +38,48 @@ export default function Dashboard() {
 
   const load = useCallback(async () => {
     setLoading(true)
-    const ym = currentMonth()
-    const { start, next } = monthRange(ym)
-    const histStart = sixMonthsStart(ym)
+    const { start, next } = monthRange(month)
+    const pm = monthRange(prevMonth(month))
+    const histStart = sixMonthsStart(month)
 
-    const [e, b, r, h, inc, udh] = await Promise.all([
-      supabase.from('expenses').select('*').gte('spent_on', start).lt('spent_on', next),
+    const [e, pe, inc, pinc, b, r, hexp, hinc, udh] = await Promise.all([
+      supabase.from('expenses').select('*').gte('spent_on', start).lt('spent_on', next).order('spent_on', { ascending: false }),
+      supabase.from('expenses').select('amount').gte('spent_on', pm.start).lt('spent_on', pm.next),
+      supabase.from('incomes').select('amount, received_on').gte('received_on', start).lt('received_on', next),
+      supabase.from('incomes').select('amount').gte('received_on', pm.start).lt('received_on', pm.next),
       supabase.from('budgets').select('*'),
       supabase.from('expenses').select('*').eq('is_recurring', true),
       supabase.from('expenses').select('spent_on, amount').gte('spent_on', histStart).lt('spent_on', next),
-      supabase.from('incomes').select('amount').gte('received_on', start).lt('received_on', next),
+      supabase.from('incomes').select('received_on, amount').gte('received_on', histStart).lt('received_on', next),
       supabase.from('udhaar').select('amount, direction, is_settled').eq('is_settled', false),
     ])
 
-    const err = e.error || b.error || r.error || h.error
+    const err = e.error || b.error || r.error || hexp.error
     if (err) {
       setError(err.message)
       setLoading(false)
       return
     }
 
-    setExpenses(e.data || [])
-    setBudgets(b.data || [])
-    setRecurring(r.data || [])
-    setHistory(h.data || [])
+    const expData = e.data || []
+    const budData = b.data || []
+    setExpenses(expData)
+    setPrevExpenses(pe.data || [])
     setIncomes(inc.data || [])
+    setPrevIncomes(pinc.data || [])
+    setBudgets(budData)
+    setRecurring(r.data || [])
+    setHistoryExp(hexp.data || [])
+    setHistoryInc(hinc.data || [])
     setUdhaar(udh.data || [])
     setError('')
     setLoading(false)
-  }, [])
+
+    if (onAlertsChange) {
+      const st = budgetStatus(expData, budData)
+      onAlertsChange(st.filter((s) => s.pct >= 80))
+    }
+  }, [month, onAlertsChange])
 
   useEffect(() => {
     load()
@@ -68,77 +88,123 @@ export default function Dashboard() {
   if (loading) return <p className="muted center-inline">Loading dashboard...</p>
   if (error) return <p className="error card">{error}</p>
 
-  const total = totalAmount(expenses)
-  const totalIncome = totalAmount(incomes)
-  const netSavings = totalIncome - total
-  const pendingGiven = totalAmount(udhaar.filter((u) => u.direction === 'given'))
-  const pendingTaken = totalAmount(udhaar.filter((u) => u.direction === 'taken'))
+  const totalInc = totalAmount(incomes)
+  const prevInc = totalAmount(prevIncomes)
+  const incDelta = pctChange(totalInc, prevInc)
+
+  const totalExp = totalAmount(expenses)
+  const prevExp = totalAmount(prevExpenses)
+  const expDelta = pctChange(totalExp, prevExp)
+
+  const totalSavings = totalInc - totalExp
+  const prevSavings = prevInc - prevExp
+  const savDelta = pctChange(totalSavings, prevSavings)
+
   const status = budgetStatus(expenses, budgets)
   const totalLimit = status.reduce((s, b) => s + b.limit, 0)
-  const budgetLeft = totalLimit - total
+  const budgetLeft = totalLimit - totalExp
+  const budgetPctLeft = totalLimit === 0 ? 0 : Math.round((budgetLeft / totalLimit) * 100)
+
   const unused = findUnused(latestByTitle(recurring), threshold)
-  const unusedCost = totalAmount(unused)
   const share = typeShare(expenses)
   const cats = byCategory(expenses)
-  const monthlyTrend = byMonth(history)
-  const topCategory = cats[0] ? `${cats[0].name} (${inr(cats[0].value)})` : 'None'
+  const series = monthlyIncomeExpenseSeries(historyInc, historyExp, month)
   const warnings = status.filter((b) => b.pct >= 80)
+
+  const pendingGiven = totalAmount(udhaar.filter((u) => u.direction === 'given'))
+  const pendingTaken = totalAmount(udhaar.filter((u) => u.direction === 'taken'))
 
   return (
     <>
-      <div className="page-header">
-        <h2>Dashboard ({currentMonth()})</h2>
-        <button
-          type="button"
-          className="btn-secondary btn-sm"
-          disabled={expenses.length === 0}
-          onClick={() => exportExpensesCsv(expenses, `expenses-${currentMonth()}.csv`)}
-        >
-          Export Month CSV
-        </button>
+      <div className="stats">
+        <div className="stat-card accent-green">
+          <div className="stat-top">
+            <span className="stat-label">Total Income</span>
+            <span className="stat-icon icon-green">
+              <TrendingUp size={18} />
+            </span>
+          </div>
+          <h2 className="stat-value text-success">{inr(totalInc)}</h2>
+          <span className="stat-sub">
+            {incDelta >= 0 ? `+${incDelta}%` : `${incDelta}%`} vs last month
+          </span>
+        </div>
+
+        <div className="stat-card accent-red">
+          <div className="stat-top">
+            <span className="stat-label">Total Expenses</span>
+            <span className="stat-icon icon-red">
+              <TrendingDown size={18} />
+            </span>
+          </div>
+          <h2 className="stat-value text-danger">{inr(totalExp)}</h2>
+          <span className="stat-sub">
+            {expDelta >= 0 ? `+${expDelta}%` : `${expDelta}%`} vs last month
+          </span>
+        </div>
+
+        <div className="stat-card accent-blue">
+          <div className="stat-top">
+            <span className="stat-label">Total Savings</span>
+            <span className="stat-icon icon-blue">
+              <PiggyBank size={18} />
+            </span>
+          </div>
+          <h2 className="stat-value text-primary">{inr(totalSavings)}</h2>
+          <span className="stat-sub">
+            {savDelta >= 0 ? `+${savDelta}%` : `${savDelta}%`} vs last month
+          </span>
+        </div>
+
+        <div className="stat-card accent-purple">
+          <div className="stat-top">
+            <span className="stat-label">Remaining Budget</span>
+            <span className="stat-icon icon-purple">
+              <ShieldCheck size={18} />
+            </span>
+          </div>
+          <h2 className={`stat-value ${budgetLeft < 0 ? 'text-danger' : ''}`}>{inr(budgetLeft)}</h2>
+          <span className="stat-sub">
+            {totalLimit > 0 ? `${budgetPctLeft}% of ${inr(totalLimit)} left` : 'No budget set'}
+          </span>
+        </div>
       </div>
 
-      <div className="stats">
-        <div className="card stat">
-          <small>Income this month</small>
-          <h2 className="text-success">{inr(totalIncome)}</h2>
+      {(pendingGiven > 0 || pendingTaken > 0) && (
+        <div className="card">
+          <b>Pending Len-Den:</b> Lena Hai (Given):{' '}
+          <span className="text-success">{inr(pendingGiven)}</span> • Dena Hai (Taken):{' '}
+          <span className="text-danger">{inr(pendingTaken)}</span>
         </div>
-        <div className="card stat">
-          <small>Spent this month</small>
-          <h2 className="text-danger">{inr(total)}</h2>
-        </div>
-        <div className="card stat">
-          <small>Net savings</small>
-          <h2 className={netSavings < 0 ? 'text-danger' : 'text-success'}>{inr(netSavings)}</h2>
-        </div>
-        <div className="card stat">
-          <small>Budget left</small>
-          <h2 className={budgetLeft < 0 ? 'text-danger' : ''}>{inr(budgetLeft)}</h2>
-        </div>
-        <div className="card stat">
-          <small>Unused / month</small>
-          <h2 className={unusedCost > 0 ? 'text-danger' : ''}>{inr(unusedCost)}</h2>
-        </div>
-        <div className="card stat">
-          <small>Len-Den (Lena / Dena)</small>
-          <h2 className="stat-sm">
-            {inr(pendingGiven)} / {inr(pendingTaken)}
-          </h2>
-        </div>
-        <div className="card stat">
-          <small>Top category</small>
-          <h2 className="stat-sm">{topCategory}</h2>
-        </div>
-      </div>
+      )}
 
       {warnings.length > 0 && (
         <div className="card warn">
           <b>Budget Alerts:</b>{' '}
           {warnings
-            .map((w) => `${w.category} (${w.pct}% used)`)
+            .map((w) =>
+              w.pct > 100
+                ? `${w.category} OVER BUDGET (${w.pct}%)`
+                : `${w.category} near limit (${w.pct}%)`
+            )
             .join(' • ')}
         </div>
       )}
+
+      <Charts categoryData={cats} seriesData={series} />
+
+      <div className="card">
+        <h3>Budget Utilization ({month})</h3>
+        {status.length === 0 ? (
+          <p className="muted">No budgets configured yet. Set limits in Budgets.</p>
+        ) : (
+          status.map((s) => <BudgetBar key={s.id} category={s.category} {...s} />)
+        )}
+        <p className="muted ratio-line">
+          <b>50/30/20 Split:</b> Need {share.need}% | Want {share.want}% | Subscription{' '}
+          {share.subscription}%
+        </p>
+      </div>
 
       <UnusedCard
         items={unused}
@@ -147,18 +213,14 @@ export default function Dashboard() {
         onChange={load}
       />
 
-      <Charts categoryData={cats} monthlyData={monthlyTrend} />
-
       <div className="card">
-        <h3>Budget Status</h3>
-        {status.length === 0 ? (
-          <p className="muted">No budgets configured yet. Set limits in the Budgets tab.</p>
-        ) : (
-          status.map((s) => <BudgetBar key={s.id} category={s.category} {...s} />)
-        )}
-        <p className="muted ratio-line">
-          <b>50/30/20 Split:</b> Need {share.need}% | Want {share.want}% | Subscription {share.subscription}%
-        </p>
+        <h3>Recent Transactions ({month})</h3>
+        <ExpenseTable
+          expenses={expenses}
+          onChange={load}
+          month={month}
+          externalSearch={globalSearch}
+        />
       </div>
     </>
   )

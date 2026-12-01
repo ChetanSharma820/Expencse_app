@@ -10,6 +10,8 @@ export const CATEGORIES = [
 
 export const TYPES = ['need', 'want', 'subscription']
 
+export const PAYMENT_METHODS = ['UPI', 'Card', 'Cash', 'Bank Transfer']
+
 export const INCOME_CATEGORIES = [
   'Salary',
   'Freelance',
@@ -50,6 +52,47 @@ export function monthRange(ym) {
       ? `${y + 1}-01-01`
       : `${y}-${String(m + 1).padStart(2, '0')}-01`
   return { start, next }
+}
+
+export function prevMonth(ym) {
+  const [y, m] = ym.split('-').map(Number)
+  return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`
+}
+
+export function pctChange(curr, prev) {
+  if (!prev) return curr > 0 ? 100 : 0
+  return Math.round(((curr - prev) / prev) * 100)
+}
+
+export function nextBillingDate(spentOn) {
+  if (!spentOn) return '-'
+  const [y, m, d] = spentOn.split('-').map(Number)
+  const dt = new Date(y, m, d)
+  return dt.toLocaleDateString('en-CA')
+}
+
+export function monthlyIncomeExpenseSeries(incomes, expenses, ym) {
+  const [y, m] = ym.split('-').map(Number)
+  const months = []
+  for (let i = 5; i >= 0; i--) {
+    const dt = new Date(y, m - 1 - i, 1)
+    months.push(`${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}`)
+  }
+  const incMap = {}
+  const expMap = {}
+  incomes.forEach((r) => {
+    const k = (r.received_on || '').slice(0, 7)
+    if (k) incMap[k] = (incMap[k] || 0) + Number(r.amount || 0)
+  })
+  expenses.forEach((r) => {
+    const k = (r.spent_on || '').slice(0, 7)
+    if (k) expMap[k] = (expMap[k] || 0) + Number(r.amount || 0)
+  })
+  return months.map((month) => {
+    const income = incMap[month] || 0
+    const expense = expMap[month] || 0
+    return { month, income, expense, savings: income - expense }
+  })
 }
 
 export function sixMonthsStart(ym) {
