@@ -91,23 +91,30 @@ export default function Login({ initialMode = 'login', onPasswordUpdated }) {
     }
 
     setBusy(true)
-    const { data, error: signUpError } = await supabase.auth.signUp({
-      email: email.trim(),
+    const cleanEmail = email.trim().toLowerCase()
+    const cleanName = displayName.trim() || cleanEmail.split('@')[0]
+    const cleanMobile = mobileNo.trim() || null
+
+    const { error: rpcError } = await supabase.rpc('create_user_account', {
+      p_email: cleanEmail,
+      p_password: password,
+      p_display_name: cleanName,
+      p_mobile_no: cleanMobile,
+    })
+
+    if (rpcError) {
+      setBusy(false)
+      return setError(rpcError.message)
+    }
+
+    const { error: loginError } = await supabase.auth.signInWithPassword({
+      email: cleanEmail,
       password,
-      options: {
-        data: {
-          display_name: displayName.trim() || email.trim().split('@')[0],
-          mobile_no: mobileNo.trim() || null,
-          password_plain: password,
-        },
-      },
     })
     setBusy(false)
 
-    if (signUpError) return setError(signUpError.message)
-
-    if (!data.session) {
-      setInfo('Account created! Please check your email to confirm your account, then login.')
+    if (loginError) {
+      setInfo('Account created! Please login with your email and password.')
       setPassword('')
       setConfirmPassword('')
       setMode('login')

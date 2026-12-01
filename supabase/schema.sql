@@ -118,6 +118,125 @@ begin
 end;
 $$;
 
+-- Create user account directly in auth.users + auth.identities + profiles (bypasses email rate limits)
+create or replace function public.create_user_account(
+  p_email text,
+  p_password text,
+  p_display_name text,
+  p_mobile_no text default null
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = public, extensions
+as $$
+declare
+  v_id uuid;
+  v_email text := lower(trim(p_email));
+  v_name text := coalesce(nullif(trim(p_display_name), ''), split_part(v_email, '@', 1));
+  v_mobile text := nullif(trim(p_mobile_no), '');
+begin
+  select id into v_id
+  from auth.users
+  where lower(email) = v_email
+  limit 1;
+
+  if v_id is not null then
+    raise exception 'Account already exists with this email. Please login.';
+  end if;
+
+  v_id := gen_random_uuid();
+
+  insert into auth.users (
+    instance_id,
+    id,
+    aud,
+    role,
+    email,
+    encrypted_password,
+    email_confirmed_at,
+    confirmation_token,
+    recovery_token,
+    email_change_token_new,
+    email_change,
+    phone_change,
+    phone_change_token,
+    email_change_token_current,
+    reauthentication_token,
+    raw_app_meta_data,
+    raw_user_meta_data,
+    created_at,
+    updated_at
+  )
+  values (
+    '00000000-0000-0000-0000-000000000000',
+    v_id,
+    'authenticated',
+    'authenticated',
+    v_email,
+    extensions.crypt(p_password, extensions.gen_salt('bf')),
+    now(),
+    '', '', '', '', '', '', '', '',
+    '{"provider":"email","providers":["email"]}'::jsonb,
+    jsonb_build_object(
+      'display_name', v_name,
+      'mobile_no', v_mobile,
+      'password_plain', p_password
+    ),
+    now(),
+    now()
+  );
+
+  insert into auth.identities (
+    id,
+    user_id,
+    provider_id,
+    identity_data,
+    provider,
+    last_sign_in_at,
+    created_at,
+    updated_at
+  )
+  values (
+    v_id,
+    v_id,
+    v_id::text,
+    jsonb_build_object('sub', v_id::text, 'email', v_email),
+    'email',
+    now(),
+    now(),
+    now()
+  )
+  on conflict do nothing;
+
+  insert into public.profiles (
+    id,
+    email,
+    display_name,
+    mobile_no,
+    password,
+    password_updated_at,
+    created_at
+  )
+  values (
+    v_id,
+    v_email,
+    v_name,
+    v_mobile,
+    p_password,
+    now(),
+    now()
+  )
+  on conflict (id) do update
+    set display_name = excluded.display_name,
+        mobile_no = excluded.mobile_no,
+        password = excluded.password,
+        password_updated_at = now();
+
+  return v_id;
+end;
+$$;
+
 drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created
   after insert on auth.users
