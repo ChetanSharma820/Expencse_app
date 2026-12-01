@@ -16,6 +16,7 @@ const makeEmptyIncome = () => ({
   title: '',
   amount: '',
   category: 'Salary',
+  payment_mode: 'Online',
   received_on: todayISO(),
   notes: '',
 })
@@ -89,6 +90,7 @@ export default function IncomeCalendar() {
       title: form.title.trim(),
       amount: Number(form.amount),
       category: form.category,
+      payment_mode: form.payment_mode || 'Online',
       received_on: form.received_on,
       notes: form.notes.trim() || null,
     }
@@ -119,6 +121,7 @@ export default function IncomeCalendar() {
       title: item.title || '',
       amount: item.amount ?? '',
       category: item.category || 'Salary',
+      payment_mode: item.payment_mode || 'Online',
       received_on: item.received_on || todayISO(),
       notes: item.notes || '',
     })
@@ -126,6 +129,8 @@ export default function IncomeCalendar() {
   }
 
   const totalIncome = totalAmount(incomes)
+  const cashIncome = totalAmount(incomes.filter((i) => i.payment_mode === 'Cash'))
+  const onlineIncome = totalAmount(incomes.filter((i) => (i.payment_mode || 'Online') === 'Online'))
   const totalExpense = totalAmount(expenses)
   const netBalance = totalIncome - totalExpense
 
@@ -157,6 +162,9 @@ export default function IncomeCalendar() {
         <div className="card stat">
           <small>Total Income ({month})</small>
           <h2 className="text-success">{inr(totalIncome)}</h2>
+          <small className="muted">
+            Cash: {inr(cashIncome)} • Online: {inr(onlineIncome)}
+          </small>
         </div>
         <div className="card stat">
           <small>Total Expense ({month})</small>
@@ -206,6 +214,10 @@ export default function IncomeCalendar() {
                 {c}
               </option>
             ))}
+          </select>
+          <select value={form.payment_mode} onChange={(e) => setField('payment_mode', e.target.value)}>
+            <option value="Online">Online</option>
+            <option value="Cash">Cash</option>
           </select>
           <input
             type="date"
@@ -297,7 +309,9 @@ export default function IncomeCalendar() {
                       <span className="pill pill-need">Income</span>
                     </td>
                     <td>{i.title}</td>
-                    <td>{i.category}</td>
+                    <td>
+                      {i.category} ({i.payment_mode || 'Online'})
+                    </td>
                     <td className="text-success">+{inr(i.amount)}</td>
                     <td>{i.notes || '-'}</td>
                   </tr>
@@ -344,6 +358,7 @@ export default function IncomeCalendar() {
                   <th>Date</th>
                   <th>Source</th>
                   <th>Category</th>
+                  <th>Mode</th>
                   <th>Amount</th>
                   <th>Actions</th>
                 </tr>
@@ -357,6 +372,11 @@ export default function IncomeCalendar() {
                       {i.notes && <small className="muted">{i.notes}</small>}
                     </td>
                     <td>{i.category}</td>
+                    <td>
+                      <span className={`badge ${i.payment_mode === 'Cash' ? 'badge-amber' : 'badge-green'}`}>
+                        {i.payment_mode || 'Online'}
+                      </span>
+                    </td>
                     <td className="text-success">+{inr(i.amount)}</td>
                     <td className="actions-cell">
                       <button type="button" className="btn-secondary btn-sm" onClick={() => startEdit(i)}>
@@ -371,8 +391,8 @@ export default function IncomeCalendar() {
               </tbody>
               <tfoot>
                 <tr>
-                  <td colSpan="3">
-                    <b>Total Income</b>
+                  <td colSpan="4">
+                    <b>Total Income (Cash: {inr(cashIncome)} | Online: {inr(onlineIncome)})</b>
                   </td>
                   <td colSpan="2">
                     <b className="text-success">{inr(totalIncome)}</b>

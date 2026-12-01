@@ -394,10 +394,13 @@ create table if not exists public.incomes (
   title text not null,
   amount numeric not null check (amount >= 0),
   category text not null default 'Salary',
+  payment_mode text not null default 'Online' check (payment_mode in ('Cash', 'Online')),
   received_on date not null default current_date,
   notes text,
   created_at timestamptz default now()
 );
+
+alter table public.incomes add column if not exists payment_mode text not null default 'Online';
 
 alter table public.incomes enable row level security;
 
