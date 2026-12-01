@@ -13,8 +13,8 @@ Monthly expenses track karna, unused/wasteful subscriptions pakadna, aur categor
 ## Tech Stack
 - **Frontend**: React 18 + Vite + React Router + Recharts
 - **Database & Auth**: Supabase (Postgres + Row Level Security)
-- **Hosting**: Cloudflare Pages (or Vercel)
-- **CI/CD**: GitHub Actions
+- **Hosting**: Vercel
+- **CI/CD**: GitHub Actions + Vercel Auto-Deploy
 
 ## Local Setup (Run on Your Machine)
 
@@ -48,16 +48,17 @@ Monthly expenses track karna, unused/wasteful subscriptions pakadna, aur categor
    npm run preview
    ```
 
-## Production Deployment (Cloudflare Pages)
+## Production Deployment (Vercel)
 
 1. Push this repo to GitHub (`main` branch).
-2. In Cloudflare Dashboard -> **Workers & Pages** -> **Create** -> **Pages** -> **Connect to Git** -> select `Expencse_app`.
-3. Build settings:
-   - **Framework preset**: Vite
-   - **Build command**: `npm run build`
-   - **Build output directory**: `dist`
-4. Add **Environment variables** in Cloudflare Pages Settings:
-   - `VITE_SUPABASE_URL`
-   - `VITE_SUPABASE_ANON_KEY`
-5. After deploy, copy your live `*.pages.dev` URL and add it to **Supabase -> Authentication -> URL Configuration** (`Site URL` and `Redirect URLs`).
-6. In GitHub repo **Settings -> Secrets and variables -> Actions**, add `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` so GitHub Actions (`build.yml` and `keepalive.yml`) can run.
+2. Open [vercel.com](https://vercel.com) → **Add New...** → **Project** → Import `ChetanSharma820/Expencse_app`.
+3. Build settings (auto-detected by Vercel):
+   - **Framework Preset**: Vite
+   - **Build Command**: `npm run build`
+   - **Output Directory**: `dist`
+4. Add **Environment Variables** in Vercel Project Settings:
+   - `VITE_SUPABASE_URL` = `https://kgsxknlrkmwawerfpbjz.supabase.co`
+   - `VITE_SUPABASE_ANON_KEY` = your Supabase publishable/anon key
+5. Click **Deploy**. (`vercel.json` is already included for React Router SPA routing.)
+6. After deploy, copy your live `https://<your-app>.vercel.app` URL and add it to **Supabase → Authentication → URL Configuration** (`Site URL` and `Redirect URLs`).
+7. In GitHub repo **Settings → Secrets and variables → Actions**, add `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` so GitHub Actions (`build.yml` and `keepalive.yml`) can run.
