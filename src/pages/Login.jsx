@@ -36,9 +36,12 @@ export default function Login({ initialMode = 'login', onPasswordUpdated }) {
       password,
     })
     if (authError) {
-      if (authError.message.toLowerCase().includes('email not confirmed')) {
+      const msg = authError.message.toLowerCase()
+      if (msg.includes('email not confirmed')) {
         setNeedsConfirm(true)
         setError('Email not confirmed yet. Check your inbox or resend confirmation below.')
+      } else if (msg.includes('invalid login credentials')) {
+        setError('Invalid email or password. If you are a new user, please use the Sign Up tab first (or reset via Forgot password).')
       } else {
         setError(authError.message)
       }
