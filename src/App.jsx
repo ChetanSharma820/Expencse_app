@@ -34,11 +34,18 @@ function Layout({ children, name }) {
 }
 
 export default function App() {
-  const { session, loading } = useAuth()
+  const { session, loading, isRecovery, clearRecovery } = useAuth()
   const profile = useProfile(session)
 
   if (loading) return <p className="center">Loading...</p>
-  if (!session) return <Login />
+  if (!session || isRecovery) {
+    return (
+      <Login
+        initialMode={isRecovery ? 'new_password' : 'login'}
+        onPasswordUpdated={clearRecovery}
+      />
+    )
+  }
 
   const displayName = profile?.display_name || session.user.email
 

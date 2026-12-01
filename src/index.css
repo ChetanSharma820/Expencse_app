@@ -346,8 +346,49 @@ th {
 
 /* Auth & Misc */
 .login {
-  max-width: 380px;
-  margin: 12vh auto;
+  max-width: 390px;
+  margin: 10vh auto;
+}
+
+.auth-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.tab-btn {
+  background: #e2e8f0;
+  color: #334155;
+}
+
+.tab-btn.active {
+  background: #1f3864;
+  color: #fff;
+}
+
+.auth-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.link-btn {
+  background: transparent;
+  color: #1f3864;
+  padding: 2px 4px;
+  font-size: 13px;
+  text-decoration: underline;
+}
+
+.success-msg {
+  color: #166534;
+  background: #dcfce7;
+  padding: 8px 10px;
+  border-radius: 6px;
+  margin: 8px 0 0;
+  font-size: 14px;
 }
 
 .error {

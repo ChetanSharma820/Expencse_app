@@ -1,17 +1,33 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabaseClient'
 
-export default function Login() {
+export default function Login({ initialMode = 'login', onPasswordUpdated }) {
+  const [mode, setMode] = useState(initialMode) // 'login' | 'signup' | 'forgot' | 'verify_otp' | 'new_password'
+  const [displayName, setDisplayName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
+  const [otp, setOtp] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState('')
+  const [info, setInfo] = useState('')
   const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    setMode(initialMode)
+  }, [initialMode])
+
+  const switchMode = (nextMode) => {
+    setMode(nextMode)
+    setError('')
+    setInfo('')
+  }
 
   async function handleLogin(e) {
     e.preventDefault()
     setBusy(true)
     setError('')
+    setInfo('')
     const { error: authError } = await supabase.auth.signInWithPassword({
       email: email.trim(),
       password,
@@ -20,39 +36,292 @@ export default function Login() {
     setBusy(false)
   }
 
+  async function handleSignUp(e) {
+    e.preventDefault()
+    setError('')
+    setInfo('')
+
+    if (password.length < 6) {
+      return setError('Password must be at least 6 characters.')
+    }
+    if (password !== confirmPassword) {
+      return setError('Passwords do not match.')
+    }
+
+    setBusy(true)
+    const { data, error: signUpError } = await supabase.auth.signUp({
+      email: email.trim(),
+      password,
+      options: {
+        data: {
+          display_name: displayName.trim() || email.trim().split('@')[0],
+        },
+      },
+    })
+    setBusy(false)
+
+    if (signUpError) return setError(signUpError.message)
+
+    if (!data.session) {
+      setInfo('Account created! Please check your email to confirm your account, then login.')
+      setPassword('')
+      setConfirmPassword('')
+      setMode('login')
+    }
+  }
+
+  async function handleSendOtp(e) {
+    e.preventDefault()
+    setBusy(true)
+    setError('')
+    setInfo('')
+
+    const { error: resetError } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+      redirectTo: window.location.origin,
+    })
+    setBusy(false)
+
+    if (resetError) return setError(resetError.message)
+
+    setInfo('OTP / recovery code sent to your email. Enter the 6-digit OTP below.')
+    setMode('verify_otp')
+  }
+
+  async function handleVerifyOtp(e) {
+    e.preventDefault()
+    setBusy(true)
+    setError('')
+    setInfo('')
+
+    const { error: otpError } = await supabase.auth.verifyOtp({
+      email: email.trim(),
+      token: otp.trim(),
+      type: 'recovery',
+    })
+    setBusy(false)
+
+    if (otpError) return setError(otpError.message)
+
+    setInfo('OTP verified! Please enter your new password.')
+    setMode('new_password')
+  }
+
+  async function handleUpdatePassword(e) {
+    e.preventDefault()
+    setError('')
+    setInfo('')
+
+    if (password.length < 6) {
+      return setError('New password must be at least 6 characters.')
+    }
+    if (password !== confirmPassword) {
+      return setError('Passwords do not match.')
+    }
+
+    setBusy(true)
+    const { error: updateError } = await supabase.auth.updateUser({ password })
+    setBusy(false)
+
+    if (updateError) return setError(updateError.message)
+
+    setPassword('')
+    setConfirmPassword('')
+    setOtp('')
+    if (onPasswordUpdated) onPasswordUpdated()
+  }
+
   return (
     <div className="login card">
       <h2>Expense Tracker</h2>
-      <p className="muted">Sign in to manage your monthly expenses and budgets.</p>
-      <form className="form" onSubmit={handleLogin}>
-        <input
-          type="email"
-          placeholder="Email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          autoComplete="email"
-          required
-        />
-        <input
-          type={showPassword ? 'text' : 'password'}
-          placeholder="Password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          autoComplete="current-password"
-          required
-        />
-        <label className="checkbox-label">
+
+      {(mode === 'login' || mode === 'signup') && (
+        <div className="auth-tabs">
+          <button
+            type="button"
+            className={mode === 'login' ? 'tab-btn active' : 'tab-btn'}
+            onClick={() => switchMode('login')}
+          >
+            Login
+          </button>
+          <button
+            type="button"
+            className={mode === 'signup' ? 'tab-btn active' : 'tab-btn'}
+            onClick={() => switchMode('signup')}
+          >
+            Sign Up
+          </button>
+        </div>
+      )}
+
+      {mode === 'login' && (
+        <form className="form" onSubmit={handleLogin}>
           <input
-            type="checkbox"
-            checked={showPassword}
-            onChange={(e) => setShowPassword(e.target.checked)}
+            type="email"
+            placeholder="Email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            autoComplete="email"
+            required
           />
-          Show password
-        </label>
-        <button type="submit" disabled={busy}>
-          {busy ? 'Logging in...' : 'Login'}
-        </button>
-      </form>
+          <input
+            type={showPassword ? 'text' : 'password'}
+            placeholder="Password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            autoComplete="current-password"
+            required
+          />
+          <div className="auth-row">
+            <label className="checkbox-label">
+              <input
+                type="checkbox"
+                checked={showPassword}
+                onChange={(e) => setShowPassword(e.target.checked)}
+              />
+              Show password
+            </label>
+            <button
+              type="button"
+              className="link-btn"
+              onClick={() => switchMode('forgot')}
+            >
+              Forgot password?
+            </button>
+          </div>
+          <button type="submit" disabled={busy}>
+            {busy ? 'Logging in...' : 'Login'}
+          </button>
+        </form>
+      )}
+
+      {mode === 'signup' && (
+        <form className="form" onSubmit={handleSignUp}>
+          <input
+            type="text"
+            placeholder="Your Name (for profile)"
+            value={displayName}
+            onChange={(e) => setDisplayName(e.target.value)}
+            required
+          />
+          <input
+            type="email"
+            placeholder="Email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            autoComplete="email"
+            required
+          />
+          <input
+            type={showPassword ? 'text' : 'password'}
+            placeholder="Password (min 6 chars)"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            autoComplete="new-password"
+            required
+          />
+          <input
+            type={showPassword ? 'text' : 'password'}
+            placeholder="Confirm Password"
+            value={confirmPassword}
+            onChange={(e) => setConfirmPassword(e.target.value)}
+            autoComplete="new-password"
+            required
+          />
+          <label className="checkbox-label">
+            <input
+              type="checkbox"
+              checked={showPassword}
+              onChange={(e) => setShowPassword(e.target.checked)}
+            />
+            Show password
+          </label>
+          <button type="submit" disabled={busy}>
+            {busy ? 'Creating account...' : 'Create Account'}
+          </button>
+        </form>
+      )}
+
+      {mode === 'forgot' && (
+        <form className="form" onSubmit={handleSendOtp}>
+          <p className="muted">Enter your registered email to receive a password reset OTP.</p>
+          <input
+            type="email"
+            placeholder="Registered Email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+          />
+          <button type="submit" disabled={busy}>
+            {busy ? 'Sending OTP...' : 'Send OTP'}
+          </button>
+          <button
+            type="button"
+            className="btn-secondary"
+            onClick={() => switchMode('login')}
+          >
+            Back to Login
+          </button>
+        </form>
+      )}
+
+      {mode === 'verify_otp' && (
+        <form className="form" onSubmit={handleVerifyOtp}>
+          <p className="muted">Enter the 6-digit OTP sent to <b>{email}</b>.</p>
+          <input
+            type="text"
+            inputMode="numeric"
+            placeholder="Enter 6-digit OTP"
+            value={otp}
+            onChange={(e) => setOtp(e.target.value)}
+            required
+          />
+          <button type="submit" disabled={busy}>
+            {busy ? 'Verifying...' : 'Verify OTP'}
+          </button>
+          <button
+            type="button"
+            className="btn-secondary"
+            onClick={() => switchMode('forgot')}
+          >
+            Resend OTP
+          </button>
+        </form>
+      )}
+
+      {mode === 'new_password' && (
+        <form className="form" onSubmit={handleUpdatePassword}>
+          <p className="muted">Set your new password below.</p>
+          <input
+            type={showPassword ? 'text' : 'password'}
+            placeholder="New Password (min 6 chars)"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            autoComplete="new-password"
+            required
+          />
+          <input
+            type={showPassword ? 'text' : 'password'}
+            placeholder="Confirm New Password"
+            value={confirmPassword}
+            onChange={(e) => setConfirmPassword(e.target.value)}
+            autoComplete="new-password"
+            required
+          />
+          <label className="checkbox-label">
+            <input
+              type="checkbox"
+              checked={showPassword}
+              onChange={(e) => setShowPassword(e.target.checked)}
+            />
+            Show password
+          </label>
+          <button type="submit" disabled={busy}>
+            {busy ? 'Updating...' : 'Update Password'}
+          </button>
+        </form>
+      )}
+
+      {info && <p className="success-msg">{info}</p>}
       {error && <p className="error">{error}</p>}
     </div>
   )
