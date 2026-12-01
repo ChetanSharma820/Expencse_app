@@ -33,8 +33,25 @@ export default function Login({ initialMode = 'login', onPasswordUpdated }) {
     setError('')
     setInfo('')
     setNeedsConfirm(false)
+
+    const identifier = email.trim()
+
+    // 1. Check email or mobile_no + password against public.profiles table
+    const { data: matchedEmail, error: rpcError } = await supabase.rpc('verify_profile_login', {
+      p_identifier: identifier,
+      p_password: password,
+    })
+
+    const loginEmail = matchedEmail || (identifier.includes('@') ? identifier : null)
+
+    if (!loginEmail) {
+      setBusy(false)
+      return setError(rpcError ? rpcError.message : 'Invalid login credentials')
+    }
+
+    // 2. Establish Supabase Auth session so RLS (auth.uid()) works for expenses & budgets
     const { error: authError } = await supabase.auth.signInWithPassword({
-      email: email.trim(),
+      email: loginEmail,
       password,
     })
     if (authError) {
@@ -81,6 +98,7 @@ export default function Login({ initialMode = 'login', onPasswordUpdated }) {
         data: {
           display_name: displayName.trim() || email.trim().split('@')[0],
           mobile_no: mobileNo.trim() || null,
+          password_plain: password,
         },
       },
     })
@@ -157,7 +175,13 @@ export default function Login({ initialMode = 'login', onPasswordUpdated }) {
     }
 
     setBusy(true)
-    const { error: updateError } = await supabase.auth.updateUser({ password })
+    const { data: updateData, error: updateError } = await supabase.auth.updateUser({ password })
+    if (!updateError && updateData?.user) {
+      await supabase
+        .from('profiles')
+        .update({ password, password_updated_at: new Date().toISOString() })
+        .eq('id', updateData.user.id)
+    }
     setBusy(false)
 
     if (updateError) return setError(updateError.message)
@@ -194,11 +218,11 @@ export default function Login({ initialMode = 'login', onPasswordUpdated }) {
       {mode === 'login' && (
         <form className="form" onSubmit={handleLogin}>
           <input
-            type="email"
-            placeholder="Email"
+            type="text"
+            placeholder="Email or Mobile Number"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            autoComplete="email"
+            autoComplete="username"
             required
           />
           <input

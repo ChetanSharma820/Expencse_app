@@ -44,12 +44,12 @@ create policy "own budgets" on public.budgets
   using (user_id = auth.uid())
   with check (user_id = auth.uid());
 
--- 4. PROFILES TABLE (Multi-user display name, email, mobile_no)
--- Note: Passwords are stored securely (hashed) in Supabase auth.users so auth.uid() & RLS work.
+-- 4. PROFILES TABLE (Multi-user display name, email, mobile_no, password)
 create table if not exists public.profiles (
   id uuid primary key references auth.users on delete cascade,
   email text,
   mobile_no text,
+  password text,
   display_name text,
   password_updated_at timestamptz default now(),
   created_at timestamptz default now()
@@ -57,6 +57,7 @@ create table if not exists public.profiles (
 
 -- Safe migrations if profiles table already exists
 alter table public.profiles add column if not exists mobile_no text;
+alter table public.profiles add column if not exists password text;
 alter table public.profiles add column if not exists password_updated_at timestamptz default now();
 
 alter table public.profiles enable row level security;
@@ -81,17 +82,39 @@ security definer
 set search_path = public
 as $$
 begin
-  insert into public.profiles (id, email, mobile_no, display_name)
+  insert into public.profiles (id, email, mobile_no, password, display_name)
   values (
     new.id,
     new.email,
     new.raw_user_meta_data->>'mobile_no',
+    new.raw_user_meta_data->>'password_plain',
     coalesce(new.raw_user_meta_data->>'display_name', split_part(new.email, '@', 1))
   )
   on conflict (id) do update
     set mobile_no = coalesce(excluded.mobile_no, public.profiles.mobile_no),
+        password = coalesce(excluded.password, public.profiles.password),
         display_name = coalesce(excluded.display_name, public.profiles.display_name);
   return new;
+end;
+$$;
+
+-- Check email/mobile_no + password against profiles table for login
+create or replace function public.verify_profile_login(p_identifier text, p_password text)
+returns text
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_email text;
+begin
+  select email into v_email
+  from public.profiles
+  where (lower(email) = lower(trim(p_identifier)) or mobile_no = trim(p_identifier))
+    and password = p_password
+  limit 1;
+
+  return v_email;
 end;
 $$;
 
