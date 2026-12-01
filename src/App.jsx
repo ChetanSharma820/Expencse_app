@@ -1,0 +1,55 @@
+import { Routes, Route, Navigate, NavLink } from 'react-router-dom'
+import { useAuth } from './hooks/useAuth'
+import { useProfile } from './hooks/useProfile'
+import { supabase } from './lib/supabaseClient'
+import Login from './pages/Login'
+import Dashboard from './pages/Dashboard'
+import Expenses from './pages/Expenses'
+import Budgets from './pages/Budgets'
+
+function Layout({ children, name }) {
+  return (
+    <>
+      <nav className="nav">
+        <span className="brand">Expense Tracker</span>
+        <div className="nav-links">
+          <NavLink to="/" end>
+            Dashboard
+          </NavLink>
+          <NavLink to="/expenses">Expenses</NavLink>
+          <NavLink to="/budgets">Budgets</NavLink>
+        </div>
+        <div className="nav-user">
+          <span className="who" title={name}>
+            {name}
+          </span>
+          <button type="button" className="btn-sm" onClick={() => supabase.auth.signOut()}>
+            Logout
+          </button>
+        </div>
+      </nav>
+      <main className="container">{children}</main>
+    </>
+  )
+}
+
+export default function App() {
+  const { session, loading } = useAuth()
+  const profile = useProfile(session)
+
+  if (loading) return <p className="center">Loading...</p>
+  if (!session) return <Login />
+
+  const displayName = profile?.display_name || session.user.email
+
+  return (
+    <Layout name={displayName}>
+      <Routes>
+        <Route path="/" element={<Dashboard />} />
+        <Route path="/expenses" element={<Expenses />} />
+        <Route path="/budgets" element={<Budgets />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </Layout>
+  )
+}
