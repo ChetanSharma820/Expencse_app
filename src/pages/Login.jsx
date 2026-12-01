@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabaseClient'
 
 export default function Login({ initialMode = 'login', onPasswordUpdated }) {
+  const navigate = useNavigate()
   const [mode, setMode] = useState(initialMode) // 'login' | 'signup' | 'forgot' | 'verify_otp' | 'new_password'
   const [displayName, setDisplayName] = useState('')
   const [mobileNo, setMobileNo] = useState('')
@@ -61,8 +63,12 @@ export default function Login({ initialMode = 'login', onPasswordUpdated }) {
       } else {
         setError(authError.message)
       }
+      setBusy(false)
+      return
     }
+
     setBusy(false)
+    navigate('/', { replace: true })
   }
 
   async function handleResendConfirm() {
@@ -118,7 +124,10 @@ export default function Login({ initialMode = 'login', onPasswordUpdated }) {
       setPassword('')
       setConfirmPassword('')
       setMode('login')
+      return
     }
+
+    navigate('/', { replace: true })
   }
 
   async function handleSendOtp(e) {
