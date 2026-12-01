@@ -116,30 +116,10 @@ export default function Login({ initialMode = 'login', onPasswordUpdated }) {
 
   async function handleSendOtp(e) {
     e.preventDefault()
-    setBusy(true)
     setError('')
-    setInfo('')
-
-    if (otpChannel === 'mobile') {
-      const { error: smsError } = await supabase.auth.signInWithOtp({
-        phone: mobileNo.trim(),
-      })
-      setBusy(false)
-      if (smsError) return setError(smsError.message)
-      setInfo('OTP sent to your mobile number. Enter the 6-digit OTP below.')
-      setMode('verify_otp')
-      return
-    }
-
-    const { error: resetError } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-      redirectTo: window.location.origin,
-    })
-    setBusy(false)
-
-    if (resetError) return setError(resetError.message)
-
-    setInfo('OTP / recovery code sent to your email. Enter the 6-digit OTP below.')
-    setMode('verify_otp')
+    setInfo(
+      'Email & OTP sending is currently paused to avoid Supabase email rate limits. To revert to OTP mode later, restore snap-1, or reset password from Supabase Dashboard → Authentication → Users.'
+    )
   }
 
   async function handleVerifyOtp(e) {
@@ -419,17 +399,6 @@ export default function Login({ initialMode = 'login', onPasswordUpdated }) {
 
       {info && <p className="success-msg">{info}</p>}
       {error && <p className="error">{error}</p>}
-      {needsConfirm && mode === 'login' && (
-        <button
-          type="button"
-          className="btn-secondary"
-          style={{ width: '100%', marginTop: '8px' }}
-          disabled={busy}
-          onClick={handleResendConfirm}
-        >
-          Resend Confirmation Email
-        </button>
-      )}
     </div>
   )
 }
