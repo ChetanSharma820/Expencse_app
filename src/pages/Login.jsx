@@ -11,6 +11,7 @@ export default function Login({ initialMode = 'login', onPasswordUpdated }) {
   const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState('')
   const [info, setInfo] = useState('')
+  const [needsConfirm, setNeedsConfirm] = useState(false)
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
@@ -21,6 +22,7 @@ export default function Login({ initialMode = 'login', onPasswordUpdated }) {
     setMode(nextMode)
     setError('')
     setInfo('')
+    setNeedsConfirm(false)
   }
 
   async function handleLogin(e) {
@@ -28,12 +30,33 @@ export default function Login({ initialMode = 'login', onPasswordUpdated }) {
     setBusy(true)
     setError('')
     setInfo('')
+    setNeedsConfirm(false)
     const { error: authError } = await supabase.auth.signInWithPassword({
       email: email.trim(),
       password,
     })
-    if (authError) setError(authError.message)
+    if (authError) {
+      if (authError.message.toLowerCase().includes('email not confirmed')) {
+        setNeedsConfirm(true)
+        setError('Email not confirmed yet. Check your inbox or resend confirmation below.')
+      } else {
+        setError(authError.message)
+      }
+    }
     setBusy(false)
+  }
+
+  async function handleResendConfirm() {
+    setBusy(true)
+    setError('')
+    const { error: resendError } = await supabase.auth.resend({
+      type: 'signup',
+      email: email.trim(),
+    })
+    setBusy(false)
+    if (resendError) return setError(resendError.message)
+    setInfo('Confirmation email resent! Please check your inbox/spam folder.')
+    setNeedsConfirm(false)
   }
 
   async function handleSignUp(e) {
@@ -323,6 +346,17 @@ export default function Login({ initialMode = 'login', onPasswordUpdated }) {
 
       {info && <p className="success-msg">{info}</p>}
       {error && <p className="error">{error}</p>}
+      {needsConfirm && mode === 'login' && (
+        <button
+          type="button"
+          className="btn-secondary"
+          style={{ width: '100%', marginTop: '8px' }}
+          disabled={busy}
+          onClick={handleResendConfirm}
+        >
+          Resend Confirmation Email
+        </button>
+      )}
     </div>
   )
 }
