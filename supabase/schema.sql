@@ -185,6 +185,89 @@ begin
 end;
 $$;
 
+-- Verify 6-digit OTP against public.otp_codes
+create or replace function public.verify_user_otp(
+  p_identifier text,
+  p_channel text,
+  p_otp text
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_otp_id uuid;
+begin
+  select id into v_otp_id
+  from public.otp_codes
+  where channel = p_channel
+    and (
+      (p_channel = 'email' and lower(email) = lower(trim(p_identifier)))
+      or (p_channel = 'mobile' and mobile_no = trim(p_identifier))
+    )
+    and otp_code = trim(p_otp)
+    and verified = false
+    and expires_at > now()
+  order by created_at desc
+  limit 1;
+
+  if v_otp_id is null then
+    return false;
+  end if;
+
+  update public.otp_codes set verified = true where id = v_otp_id;
+  return true;
+end;
+$$;
+
+-- Reset password in both profiles and auth.users after OTP verification
+create or replace function public.reset_profile_password(
+  p_identifier text,
+  p_channel text,
+  p_otp text,
+  p_new_password text
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = public, extensions
+as $$
+declare
+  v_row public.otp_codes%rowtype;
+begin
+  select * into v_row
+  from public.otp_codes
+  where channel = p_channel
+    and (
+      (p_channel = 'email' and lower(email) = lower(trim(p_identifier)))
+      or (p_channel = 'mobile' and mobile_no = trim(p_identifier))
+    )
+    and otp_code = trim(p_otp)
+    and verified = true
+    and expires_at > now()
+  order by created_at desc
+  limit 1;
+
+  if v_row.id is null then
+    return false;
+  end if;
+
+  update public.profiles
+  set password = p_new_password,
+      password_updated_at = now()
+  where id = v_row.user_id;
+
+  update auth.users
+  set encrypted_password = extensions.crypt(p_new_password, extensions.gen_salt('bf')),
+      updated_at = now()
+  where id = v_row.user_id;
+
+  delete from public.otp_codes where user_id = v_row.user_id;
+  return true;
+end;
+$$;
+
 -- 5. OPTIONAL: AUTO-ADD RECURRING EXPENSES ON 1ST OF EVERY MONTH
 -- First enable pg_cron in Supabase Dashboard -> Database -> Extensions -> pg_cron
 -- Then uncomment and run the block below:

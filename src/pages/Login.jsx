@@ -116,10 +116,25 @@ export default function Login({ initialMode = 'login', onPasswordUpdated }) {
 
   async function handleSendOtp(e) {
     e.preventDefault()
+    setBusy(true)
     setError('')
+    setInfo('')
+
+    const identifier = (otpChannel === 'mobile' ? mobileNo : email).trim()
+    const { data, error: otpErr } = await supabase.rpc('generate_user_otp', {
+      p_identifier: identifier,
+      p_channel: otpChannel,
+    })
+    setBusy(false)
+
+    if (otpErr || !data || data.length === 0) {
+      return setError(otpErr ? otpErr.message : 'No account found for this email/mobile.')
+    }
+
     setInfo(
-      'Email & OTP sending is currently paused to avoid Supabase email rate limits. To revert to OTP mode later, restore snap-1, or reset password from Supabase Dashboard → Authentication → Users.'
+      `OTP generated for your ${otpChannel} (${identifier}). Enter the 6-digit OTP from otp_codes / your ${otpChannel} below.`
     )
+    setMode('verify_otp')
   }
 
   async function handleVerifyOtp(e) {
@@ -128,15 +143,16 @@ export default function Login({ initialMode = 'login', onPasswordUpdated }) {
     setError('')
     setInfo('')
 
-    const verifyPayload =
-      otpChannel === 'mobile'
-        ? { phone: mobileNo.trim(), token: otp.trim(), type: 'sms' }
-        : { email: email.trim(), token: otp.trim(), type: 'recovery' }
-
-    const { error: otpError } = await supabase.auth.verifyOtp(verifyPayload)
+    const identifier = (otpChannel === 'mobile' ? mobileNo : email).trim()
+    const { data: matched, error: otpError } = await supabase.rpc('verify_user_otp', {
+      p_identifier: identifier,
+      p_channel: otpChannel,
+      p_otp: otp.trim(),
+    })
     setBusy(false)
 
     if (otpError) return setError(otpError.message)
+    if (!matched) return setError('Invalid or expired OTP. Please check and try again.')
 
     setInfo('OTP verified! Please enter your new password.')
     setMode('new_password')
@@ -155,6 +171,27 @@ export default function Login({ initialMode = 'login', onPasswordUpdated }) {
     }
 
     setBusy(true)
+    const identifier = (otpChannel === 'mobile' ? mobileNo : email).trim()
+
+    if (otp.trim()) {
+      const { data: updated, error: resetErr } = await supabase.rpc('reset_profile_password', {
+        p_identifier: identifier,
+        p_channel: otpChannel,
+        p_otp: otp.trim(),
+        p_new_password: password,
+      })
+      setBusy(false)
+      if (resetErr) return setError(resetErr.message)
+      if (!updated) return setError('OTP expired or invalid. Please request a new OTP.')
+
+      setPassword('')
+      setConfirmPassword('')
+      setOtp('')
+      setInfo('Password updated successfully! Please login with your new password.')
+      setMode('login')
+      return
+    }
+
     const { data: updateData, error: updateError } = await supabase.auth.updateUser({ password })
     if (!updateError && updateData?.user) {
       await supabase
