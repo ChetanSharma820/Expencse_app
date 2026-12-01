@@ -20,6 +20,8 @@ import Charts from '../components/Charts'
 
 export default function Dashboard() {
   const [expenses, setExpenses] = useState([])
+  const [incomes, setIncomes] = useState([])
+  const [udhaar, setUdhaar] = useState([])
   const [history, setHistory] = useState([])
   const [budgets, setBudgets] = useState([])
   const [recurring, setRecurring] = useState([])
@@ -33,11 +35,13 @@ export default function Dashboard() {
     const { start, next } = monthRange(ym)
     const histStart = sixMonthsStart(ym)
 
-    const [e, b, r, h] = await Promise.all([
+    const [e, b, r, h, inc, udh] = await Promise.all([
       supabase.from('expenses').select('*').gte('spent_on', start).lt('spent_on', next),
       supabase.from('budgets').select('*'),
       supabase.from('expenses').select('*').eq('is_recurring', true),
       supabase.from('expenses').select('spent_on, amount').gte('spent_on', histStart).lt('spent_on', next),
+      supabase.from('incomes').select('amount').gte('received_on', start).lt('received_on', next),
+      supabase.from('udhaar').select('amount, direction, is_settled').eq('is_settled', false),
     ])
 
     const err = e.error || b.error || r.error || h.error
@@ -51,6 +55,8 @@ export default function Dashboard() {
     setBudgets(b.data || [])
     setRecurring(r.data || [])
     setHistory(h.data || [])
+    setIncomes(inc.data || [])
+    setUdhaar(udh.data || [])
     setError('')
     setLoading(false)
   }, [])
@@ -63,6 +69,10 @@ export default function Dashboard() {
   if (error) return <p className="error card">{error}</p>
 
   const total = totalAmount(expenses)
+  const totalIncome = totalAmount(incomes)
+  const netSavings = totalIncome - total
+  const pendingGiven = totalAmount(udhaar.filter((u) => u.direction === 'given'))
+  const pendingTaken = totalAmount(udhaar.filter((u) => u.direction === 'taken'))
   const status = budgetStatus(expenses, budgets)
   const totalLimit = status.reduce((s, b) => s + b.limit, 0)
   const budgetLeft = totalLimit - total
@@ -90,8 +100,16 @@ export default function Dashboard() {
 
       <div className="stats">
         <div className="card stat">
+          <small>Income this month</small>
+          <h2 className="text-success">{inr(totalIncome)}</h2>
+        </div>
+        <div className="card stat">
           <small>Spent this month</small>
-          <h2>{inr(total)}</h2>
+          <h2 className="text-danger">{inr(total)}</h2>
+        </div>
+        <div className="card stat">
+          <small>Net savings</small>
+          <h2 className={netSavings < 0 ? 'text-danger' : 'text-success'}>{inr(netSavings)}</h2>
         </div>
         <div className="card stat">
           <small>Budget left</small>
@@ -100,6 +118,12 @@ export default function Dashboard() {
         <div className="card stat">
           <small>Unused / month</small>
           <h2 className={unusedCost > 0 ? 'text-danger' : ''}>{inr(unusedCost)}</h2>
+        </div>
+        <div className="card stat">
+          <small>Len-Den (Lena / Dena)</small>
+          <h2 className="stat-sm">
+            {inr(pendingGiven)} / {inr(pendingTaken)}
+          </h2>
         </div>
         <div className="card stat">
           <small>Top category</small>

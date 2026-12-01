@@ -268,7 +268,49 @@ begin
 end;
 $$;
 
--- 5. OPTIONAL: AUTO-ADD RECURRING EXPENSES ON 1ST OF EVERY MONTH
+-- 7. INCOMES TABLE (Date-wise Income tracking)
+create table if not exists public.incomes (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid references auth.users on delete cascade not null default auth.uid(),
+  title text not null,
+  amount numeric not null check (amount >= 0),
+  category text not null default 'Salary',
+  received_on date not null default current_date,
+  notes text,
+  created_at timestamptz default now()
+);
+
+alter table public.incomes enable row level security;
+
+drop policy if exists "own incomes" on public.incomes;
+create policy "own incomes" on public.incomes
+  for all
+  using (user_id = auth.uid())
+  with check (user_id = auth.uid());
+
+-- 8. UDHAAR / LEN-DEN TABLE (Paise Liye / Paise Diye)
+create table if not exists public.udhaar (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid references auth.users on delete cascade not null default auth.uid(),
+  person_name text not null,
+  amount numeric not null check (amount >= 0),
+  direction text not null check (direction in ('taken', 'given')),
+  txn_date date not null default current_date,
+  due_date date,
+  is_settled boolean default false,
+  notes text,
+  created_at timestamptz default now()
+);
+
+alter table public.udhaar enable row level security;
+
+drop policy if exists "own udhaar" on public.udhaar;
+create policy "own udhaar" on public.udhaar
+  for all
+  using (user_id = auth.uid())
+  with check (user_id = auth.uid());
+
+-- 9. OPTIONAL: AUTO-ADD RECURRING EXPENSES ON 1ST OF EVERY MONTH
 -- First enable pg_cron in Supabase Dashboard -> Database -> Extensions -> pg_cron
 -- Then uncomment and run the block below:
 /*

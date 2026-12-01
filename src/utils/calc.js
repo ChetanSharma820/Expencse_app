@@ -10,6 +10,27 @@ export const CATEGORIES = [
 
 export const TYPES = ['need', 'want', 'subscription']
 
+export const INCOME_CATEGORIES = [
+  'Salary',
+  'Freelance',
+  'Business',
+  'Investment',
+  'Gift',
+  'Other',
+]
+
+export function buildMonthCalendar(ym) {
+  const [y, m] = ym.split('-').map(Number)
+  const firstDay = new Date(y, m - 1, 1).getDay() // 0 = Sun
+  const daysInMonth = new Date(y, m, 0).getDate()
+  const cells = []
+  for (let i = 0; i < firstDay; i++) cells.push(null)
+  for (let d = 1; d <= daysInMonth; d++) {
+    cells.push(`${ym}-${String(d).padStart(2, '0')}`)
+  }
+  return cells
+}
+
 export const inr = (n) => '\u20B9' + Number(n || 0).toLocaleString('en-IN')
 
 export function todayISO() {

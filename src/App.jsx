@@ -6,6 +6,8 @@ import Login from './pages/Login'
 import Dashboard from './pages/Dashboard'
 import Expenses from './pages/Expenses'
 import Budgets from './pages/Budgets'
+import IncomeCalendar from './pages/IncomeCalendar'
+import Udhaar from './pages/Udhaar'
 
 function Layout({ children, name }) {
   return (
@@ -17,6 +19,8 @@ function Layout({ children, name }) {
             Dashboard
           </NavLink>
           <NavLink to="/expenses">Expenses</NavLink>
+          <NavLink to="/income">Income &amp; Calendar</NavLink>
+          <NavLink to="/udhaar">Len-Den</NavLink>
           <NavLink to="/budgets">Budgets</NavLink>
         </div>
         <div className="nav-user">
@@ -54,6 +58,8 @@ export default function App() {
       <Routes>
         <Route path="/" element={<Dashboard />} />
         <Route path="/expenses" element={<Expenses />} />
+        <Route path="/income" element={<IncomeCalendar />} />
+        <Route path="/udhaar" element={<Udhaar />} />
         <Route path="/budgets" element={<Budgets />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
