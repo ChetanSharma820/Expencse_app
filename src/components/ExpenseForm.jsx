@@ -7,6 +7,7 @@ const makeEmpty = () => ({
   amount: '',
   category: 'Food',
   type: 'need',
+  payment_mode: 'Online',
   is_recurring: false,
   last_used_on: '',
   spent_on: todayISO(),
@@ -25,6 +26,7 @@ export default function ExpenseForm({ onSaved, editing, onCancelEdit }) {
         amount: editing.amount ?? '',
         category: editing.category || 'Food',
         type: editing.type || 'need',
+        payment_mode: editing.payment_mode || 'Online',
         is_recurring: Boolean(editing.is_recurring),
         last_used_on: editing.last_used_on || '',
         spent_on: editing.spent_on || todayISO(),
@@ -48,6 +50,7 @@ export default function ExpenseForm({ onSaved, editing, onCancelEdit }) {
       amount: Number(form.amount),
       category: form.category,
       type: form.type,
+      payment_mode: form.payment_mode || 'Online',
       is_recurring: form.is_recurring,
       last_used_on: form.is_recurring && form.last_used_on ? form.last_used_on : null,
       spent_on: form.spent_on,
@@ -108,6 +111,10 @@ export default function ExpenseForm({ onSaved, editing, onCancelEdit }) {
               {t}
             </option>
           ))}
+        </select>
+        <select value={form.payment_mode} onChange={(e) => set('payment_mode', e.target.value)}>
+          <option value="Online">Online</option>
+          <option value="Cash">Cash</option>
         </select>
         <input
           type="date"

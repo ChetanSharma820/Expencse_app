@@ -11,12 +11,15 @@ create table if not exists public.expenses (
   amount numeric not null check (amount >= 0),
   category text not null,
   type text check (type in ('need', 'want', 'subscription')),
+  payment_mode text not null default 'Online' check (payment_mode in ('Cash', 'Online')),
   is_recurring boolean default false,
   last_used_on date,
   spent_on date not null default current_date,
   notes text,
   created_at timestamptz default now()
 );
+
+alter table public.expenses add column if not exists payment_mode text not null default 'Online';
 
 -- 2. BUDGETS TABLE
 create table if not exists public.budgets (

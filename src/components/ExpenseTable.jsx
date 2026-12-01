@@ -105,7 +105,11 @@ export default function ExpenseTable({ expenses, onChange, onEdit, month, extern
                     {e.notes && <small className="muted">{e.notes}</small>}
                   </td>
                   <td>{e.category}</td>
-                  <td>{e.payment_method || 'UPI / Cash'}</td>
+                  <td>
+                    <span className={`badge ${e.payment_mode === 'Cash' ? 'badge-amber' : 'badge-green'}`}>
+                      {e.payment_mode || 'Online'}
+                    </span>
+                  </td>
                   <td className="text-danger">-{inr(e.amount)}</td>
                   <td>
                     <span className={`pill pill-${e.type || 'need'}`}>{e.type || 'need'}</span>
@@ -131,7 +135,11 @@ export default function ExpenseTable({ expenses, onChange, onEdit, month, extern
             <tfoot>
               <tr>
                 <td colSpan="4">
-                  <b>Total ({filtered.length} transactions)</b>
+                  <b>
+                    Total ({filtered.length} transactions) — Cash:{' '}
+                    {inr(totalAmount(filtered.filter((e) => e.payment_mode === 'Cash')))} | Online:{' '}
+                    {inr(totalAmount(filtered.filter((e) => (e.payment_mode || 'Online') === 'Online')))}
+                  </b>
                 </td>
                 <td colSpan="3">
                   <b>{inr(totalAmount(filtered))}</b>

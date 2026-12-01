@@ -178,7 +178,7 @@ export function typeShare(expenses) {
 }
 
 export function exportExpensesCsv(expenses, filename = 'expenses.csv') {
-  const headers = ['spent_on', 'title', 'category', 'type', 'amount', 'is_recurring', 'last_used_on', 'notes']
+  const headers = ['spent_on', 'title', 'category', 'type', 'payment_mode', 'amount', 'is_recurring', 'last_used_on', 'notes']
   const escape = (val) => {
     const s = val == null ? '' : String(val)
     return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
