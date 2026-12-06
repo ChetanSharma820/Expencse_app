@@ -105,6 +105,30 @@ export function totalAmount(list) {
   return list.reduce((sum, e) => sum + Number(e.amount || 0), 0)
 }
 
+export function calcModeBalances(incomes = [], expenses = [], transfers = []) {
+  const cashIncome = totalAmount(incomes.filter((i) => i.payment_mode === 'Cash'))
+  const onlineIncome = totalAmount(incomes.filter((i) => (i.payment_mode || 'Online') === 'Online'))
+  const cashExpense = totalAmount(expenses.filter((e) => e.payment_mode === 'Cash'))
+  const onlineExpense = totalAmount(expenses.filter((e) => (e.payment_mode || 'Online') === 'Online'))
+  const onlineToCash = totalAmount(transfers.filter((t) => t.direction === 'online_to_cash'))
+  const cashToOnline = totalAmount(transfers.filter((t) => t.direction === 'cash_to_online'))
+
+  const cashBalance = cashIncome - cashExpense + onlineToCash - cashToOnline
+  const onlineBalance = onlineIncome - onlineExpense - onlineToCash + cashToOnline
+
+  return {
+    cashIncome,
+    onlineIncome,
+    cashExpense,
+    onlineExpense,
+    onlineToCash,
+    cashToOnline,
+    cashBalance,
+    onlineBalance,
+    totalRemaining: cashBalance + onlineBalance,
+  }
+}
+
 export function byCategory(expenses) {
   const map = {}
   expenses.forEach((e) => {
