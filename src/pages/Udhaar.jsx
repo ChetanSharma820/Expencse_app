@@ -261,35 +261,42 @@ export default function Udhaar({ globalSearch = '' }) {
       </form>
 
       {settlingItem && (
-        <form className="card warn form" onSubmit={confirmSettle}>
-          <h3>
-            Settle Len-Den with {settlingItem.person_name} ({inr(settlingItem.amount)})
-          </h3>
-          <p className="muted" style={{ margin: 0 }}>
-            {settlingItem.direction === 'taken'
-              ? 'Select Cash or Online — this will be automatically added to Expenses / Transactions.'
-              : 'Select Cash or Online — this will be automatically added to Income.'}
-          </p>
-          <div className="form-extras">
-            <label className="inline-label">
-              Payment Mode:
+        <div
+          className="modal-backdrop"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setSettlingItem(null)
+          }}
+        >
+          <form className="card modal-card form" onSubmit={confirmSettle}>
+            <h3>
+              Settle Len-Den with {settlingItem.person_name} ({inr(settlingItem.amount)})
+            </h3>
+            <p className="muted" style={{ margin: 0 }}>
+              {settlingItem.direction === 'taken'
+                ? 'Select Cash or Online — this will be automatically added to Expenses / Transactions.'
+                : 'Select Cash or Online — this will be automatically added to Income.'}
+            </p>
+            <label className="form" style={{ gap: '6px' }}>
+              <span className="stat-label">Payment Mode</span>
               <select value={settleMode} onChange={(e) => setSettleMode(e.target.value)}>
                 <option value="Online">Online</option>
                 <option value="Cash">Cash</option>
               </select>
             </label>
-            <button type="submit" disabled={busy}>
-              {busy ? 'Settling...' : 'Confirm Settle'}
-            </button>
-            <button
-              type="button"
-              className="btn-secondary"
-              onClick={() => setSettlingItem(null)}
-            >
-              Cancel
-            </button>
-          </div>
-        </form>
+            <div className="form-extras" style={{ justifyContent: 'flex-end' }}>
+              <button
+                type="button"
+                className="btn-secondary"
+                onClick={() => setSettlingItem(null)}
+              >
+                Cancel
+              </button>
+              <button type="submit" disabled={busy}>
+                {busy ? 'Settling...' : 'Confirm Settle'}
+              </button>
+            </div>
+          </form>
+        </div>
       )}
 
       <div className="card">

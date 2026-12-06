@@ -932,6 +932,30 @@ tbody tr:hover {
 }
 
 /* ==========================================================================
+   Modal Overlay (Centered Pop-up with Blurred Backdrop)
+   ========================================================================== */
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.45);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  z-index: 100;
+}
+
+.modal-card {
+  width: 100%;
+  max-width: 440px;
+  margin: 0;
+  box-shadow: 0 20px 40px rgba(15, 23, 42, 0.22);
+  border: 1px solid var(--border);
+}
+
+/* ==========================================================================
    Responsive Breakpoints (Tablet & Mobile)
    ========================================================================== */
 
