@@ -86,11 +86,40 @@ export default function Udhaar({ globalSearch = '' }) {
       return
     }
 
+    setBusy(true)
+    setError('')
+    setInfo('')
+
+    if (item.settled_expense_id) {
+      await supabase.from('expenses').delete().eq('id', item.settled_expense_id)
+    } else if (item.settled_income_id) {
+      await supabase.from('incomes').delete().eq('id', item.settled_income_id)
+    } else if (item.direction === 'taken') {
+      await supabase
+        .from('expenses')
+        .delete()
+        .eq('title', `Len-Den Settled (Paid to ${item.person_name})`)
+        .eq('amount', Number(item.amount))
+    } else {
+      await supabase
+        .from('incomes')
+        .delete()
+        .eq('title', `Len-Den Settled (From ${item.person_name})`)
+        .eq('amount', Number(item.amount))
+    }
+
     const { error: dbErr } = await supabase
       .from('udhaar')
-      .update({ is_settled: false })
+      .update({
+        is_settled: false,
+        settled_expense_id: null,
+        settled_income_id: null,
+      })
       .eq('id', item.id)
+
+    setBusy(false)
     if (dbErr) return setError(dbErr.message)
+    setInfo('Len-Den reopened and its settlement transaction was removed.')
     load()
   }
 
@@ -101,44 +130,68 @@ export default function Udhaar({ globalSearch = '' }) {
     setError('')
     setInfo('')
 
+    const today = todayISO()
+    let settledExpenseId = null
+    let settledIncomeId = null
+
+    if (settlingItem.direction === 'taken') {
+      const { data: expData, error: expErr } = await supabase
+        .from('expenses')
+        .insert({
+          title: `Len-Den Settled (Paid to ${settlingItem.person_name})`,
+          amount: Number(settlingItem.amount),
+          category: 'Other',
+          type: 'need',
+          payment_mode: settleMode,
+          spent_on: today,
+          notes: settlingItem.notes ? `Settled: ${settlingItem.notes}` : 'Len-Den settlement',
+        })
+        .select('id')
+        .single()
+
+      if (expErr) {
+        setBusy(false)
+        return setError(expErr.message)
+      }
+      settledExpenseId = expData?.id || null
+    } else {
+      const { data: incData, error: incErr } = await supabase
+        .from('incomes')
+        .insert({
+          title: `Len-Den Settled (From ${settlingItem.person_name})`,
+          amount: Number(settlingItem.amount),
+          category: 'Other',
+          payment_mode: settleMode,
+          received_on: today,
+          notes: settlingItem.notes ? `Settled: ${settlingItem.notes}` : 'Len-Den settlement',
+        })
+        .select('id')
+        .single()
+
+      if (incErr) {
+        setBusy(false)
+        return setError(incErr.message)
+      }
+      settledIncomeId = incData?.id || null
+    }
+
     const { error: udhErr } = await supabase
       .from('udhaar')
-      .update({ is_settled: true })
+      .update({
+        is_settled: true,
+        settled_expense_id: settledExpenseId,
+        settled_income_id: settledIncomeId,
+      })
       .eq('id', settlingItem.id)
 
-    if (udhErr) {
-      setBusy(false)
-      return setError(udhErr.message)
-    }
+    setBusy(false)
+    if (udhErr) return setError(udhErr.message)
 
-    const today = todayISO()
-    if (settlingItem.direction === 'taken') {
-      const { error: expErr } = await supabase.from('expenses').insert({
-        title: `Len-Den Settled (Paid to ${settlingItem.person_name})`,
-        amount: Number(settlingItem.amount),
-        category: 'Other',
-        type: 'need',
-        payment_mode: settleMode,
-        spent_on: today,
-        notes: settlingItem.notes ? `Settled: ${settlingItem.notes}` : 'Len-Den settlement',
-      })
-      setBusy(false)
-      if (expErr) return setError(expErr.message)
-      setInfo(`Settled in ${settleMode} & added to Expenses/Transactions!`)
-    } else {
-      const { error: incErr } = await supabase.from('incomes').insert({
-        title: `Len-Den Settled (From ${settlingItem.person_name})`,
-        amount: Number(settlingItem.amount),
-        category: 'Other',
-        payment_mode: settleMode,
-        received_on: today,
-        notes: settlingItem.notes ? `Settled: ${settlingItem.notes}` : 'Len-Den settlement',
-      })
-      setBusy(false)
-      if (incErr) return setError(incErr.message)
-      setInfo(`Settled in ${settleMode} & added to Income!`)
-    }
-
+    setInfo(
+      settlingItem.direction === 'taken'
+        ? `Settled in ${settleMode} & added to Expenses/Transactions!`
+        : `Settled in ${settleMode} & added to Income!`
+    )
     setSettlingItem(null)
     load()
   }

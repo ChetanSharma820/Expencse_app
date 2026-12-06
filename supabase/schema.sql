@@ -423,9 +423,14 @@ create table if not exists public.udhaar (
   txn_date date not null default current_date,
   due_date date,
   is_settled boolean default false,
+  settled_expense_id uuid,
+  settled_income_id uuid,
   notes text,
   created_at timestamptz default now()
 );
+
+alter table public.udhaar add column if not exists settled_expense_id uuid;
+alter table public.udhaar add column if not exists settled_income_id uuid;
 
 alter table public.udhaar enable row level security;
 
