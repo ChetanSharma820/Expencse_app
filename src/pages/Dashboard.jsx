@@ -183,6 +183,18 @@ export default function Dashboard({ selectedMonth, globalSearch = '', onAlertsCh
         </div>
       )}
 
+      {globalSearch.trim() && (
+        <div className="card">
+          <h3>Search Results for &ldquo;{globalSearch.trim()}&rdquo; ({month})</h3>
+          <ExpenseTable
+            expenses={expenses}
+            onChange={load}
+            month={month}
+            externalSearch={globalSearch}
+          />
+        </div>
+      )}
+
       {warnings.length > 0 && (
         <div className="card warn">
           <b>Budget Alerts:</b>{' '}
