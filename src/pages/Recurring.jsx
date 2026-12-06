@@ -2,10 +2,15 @@ import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../lib/supabaseClient'
 import { inr, latestByTitle, nextBillingDate, todayISO, totalAmount } from '../utils/calc'
 
-export default function Recurring() {
+export default function Recurring({ globalSearch = '' }) {
   const [items, setItems] = useState([])
+  const [search, setSearch] = useState(globalSearch)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+
+  useEffect(() => {
+    setSearch(globalSearch)
+  }, [globalSearch])
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -48,6 +53,16 @@ export default function Recurring() {
   }
 
   const totalMonthly = totalAmount(items)
+  const filteredItems = items.filter((e) => {
+    const q = search.trim().toLowerCase()
+    if (!q) return true
+    return (
+      (e.title || '').toLowerCase().includes(q) ||
+      (e.category || '').toLowerCase().includes(q) ||
+      (e.type || '').toLowerCase().includes(q) ||
+      String(e.amount ?? '').includes(q)
+    )
+  })
 
   return (
     <>
@@ -71,11 +86,19 @@ export default function Recurring() {
       {error && <p className="error card">{error}</p>}
 
       <div className="card">
-        <h3>All Recurring Expenses</h3>
+        <div className="table-toolbar">
+          <h3 style={{ margin: 0 }}>All Recurring Expenses</h3>
+          <input
+            className="search-input"
+            placeholder="Search recurring expenses..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </div>
         {loading ? (
           <p className="muted">Loading recurring expenses...</p>
-        ) : items.length === 0 ? (
-          <p className="muted">No recurring expenses yet. Check "Recurring" when adding an expense.</p>
+        ) : filteredItems.length === 0 ? (
+          <p className="muted">No recurring expenses found.</p>
         ) : (
           <div className="table-wrap">
             <table>
@@ -91,7 +114,7 @@ export default function Recurring() {
                 </tr>
               </thead>
               <tbody>
-                {items.map((e) => (
+                {filteredItems.map((e) => (
                   <tr key={e.id}>
                     <td>
                       <b>{e.title}</b>

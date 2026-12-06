@@ -224,12 +224,12 @@ export default function App() {
             />
           }
         />
-        <Route path="/expenses" element={<Expenses />} />
-        <Route path="/income" element={<IncomeCalendar />} />
-        <Route path="/udhaar" element={<Udhaar />} />
+        <Route path="/expenses" element={<Expenses globalSearch={search} />} />
+        <Route path="/income" element={<IncomeCalendar globalSearch={search} />} />
+        <Route path="/udhaar" element={<Udhaar globalSearch={search} />} />
         <Route path="/budgets" element={<Budgets />} />
-        <Route path="/subscriptions" element={<Subscriptions />} />
-        <Route path="/recurring" element={<Recurring />} />
+        <Route path="/subscriptions" element={<Subscriptions globalSearch={search} />} />
+        <Route path="/recurring" element={<Recurring globalSearch={search} />} />
         <Route path="/analytics" element={<Analytics />} />
         <Route path="/settings" element={<Settings session={session} profile={profile} />} />
         <Route path="*" element={<Navigate to="/" replace />} />

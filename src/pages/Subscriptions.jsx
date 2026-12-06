@@ -2,11 +2,16 @@ import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../lib/supabaseClient'
 import { daysSince, inr, latestByTitle, nextBillingDate, todayISO, totalAmount } from '../utils/calc'
 
-export default function Subscriptions() {
+export default function Subscriptions({ globalSearch = '' }) {
   const [items, setItems] = useState([])
   const [threshold, setThreshold] = useState(30)
+  const [search, setSearch] = useState(globalSearch)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+
+  useEffect(() => {
+    setSearch(globalSearch)
+  }, [globalSearch])
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -52,6 +57,15 @@ export default function Subscriptions() {
   const needsReview = activeItems.filter(
     (i) => i.last_used_on && daysSince(i.last_used_on) > threshold
   )
+  const filteredItems = items.filter((item) => {
+    const q = search.trim().toLowerCase()
+    if (!q) return true
+    return (
+      (item.title || '').toLowerCase().includes(q) ||
+      (item.category || '').toLowerCase().includes(q) ||
+      String(item.amount ?? '').includes(q)
+    )
+  })
 
   return (
     <>
@@ -88,10 +102,18 @@ export default function Subscriptions() {
       {error && <p className="error card">{error}</p>}
 
       <div className="card">
-        <h3>Subscription Management</h3>
+        <div className="table-toolbar">
+          <h3 style={{ margin: 0 }}>Subscription Management</h3>
+          <input
+            className="search-input"
+            placeholder="Search subscriptions..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </div>
         {loading ? (
           <p className="muted">Loading subscriptions...</p>
-        ) : items.length === 0 ? (
+        ) : filteredItems.length === 0 ? (
           <p className="muted">
             No subscriptions found. Mark an expense as type "subscription" or Recurring in Transactions.
           </p>
@@ -110,7 +132,7 @@ export default function Subscriptions() {
                 </tr>
               </thead>
               <tbody>
-                {items.map((item) => {
+                {filteredItems.map((item) => {
                   const days = item.last_used_on ? daysSince(item.last_used_on) : null
                   const reviewNeeded = item.is_recurring && days !== null && days > threshold
                   return (

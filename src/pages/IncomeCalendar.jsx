@@ -21,9 +21,10 @@ const makeEmptyIncome = () => ({
   notes: '',
 })
 
-export default function IncomeCalendar() {
+export default function IncomeCalendar({ globalSearch = '' }) {
   const [month, setMonth] = useState(currentMonth())
   const [selectedDate, setSelectedDate] = useState(todayISO())
+  const [search, setSearch] = useState(globalSearch)
   const [incomes, setIncomes] = useState([])
   const [expenses, setExpenses] = useState([])
   const [udhaar, setUdhaar] = useState([])
@@ -78,6 +79,10 @@ export default function IncomeCalendar() {
       setSelectedDate(`${month}-01`)
     }
   }, [month, selectedDate])
+
+  useEffect(() => {
+    setSearch(globalSearch)
+  }, [globalSearch])
 
   const setField = (key, val) => setForm((f) => ({ ...f, [key]: val }))
 
@@ -155,6 +160,19 @@ export default function IncomeCalendar() {
   const dayUdhaar = udhaar.filter((u) => u.txn_date === selectedDate)
   const dayIncTotal = totalAmount(dayIncomes)
   const dayExpTotal = totalAmount(dayExpenses)
+
+  const filteredIncomes = incomes.filter((i) => {
+    const q = search.trim().toLowerCase()
+    if (!q) return true
+    return (
+      (i.title || '').toLowerCase().includes(q) ||
+      (i.category || '').toLowerCase().includes(q) ||
+      (i.payment_mode || 'online').toLowerCase().includes(q) ||
+      (i.notes || '').toLowerCase().includes(q) ||
+      (i.received_on || '').toLowerCase().includes(q) ||
+      String(i.amount ?? '').includes(q)
+    )
+  })
 
   return (
     <>
@@ -347,9 +365,17 @@ export default function IncomeCalendar() {
       </div>
 
       <div className="card">
-        <h3>All Income Entries ({month})</h3>
-        {incomes.length === 0 ? (
-          <p className="muted">No income entries for {month}.</p>
+        <div className="table-toolbar">
+          <h3 style={{ margin: 0 }}>All Income Entries ({month})</h3>
+          <input
+            className="search-input"
+            placeholder="Search income source, category, mode, amount..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </div>
+        {filteredIncomes.length === 0 ? (
+          <p className="muted">No income entries found for {month}.</p>
         ) : (
           <div className="table-wrap">
             <table>
@@ -364,7 +390,7 @@ export default function IncomeCalendar() {
                 </tr>
               </thead>
               <tbody>
-                {incomes.map((i) => (
+                {filteredIncomes.map((i) => (
                   <tr key={i.id}>
                     <td>{i.received_on}</td>
                     <td>

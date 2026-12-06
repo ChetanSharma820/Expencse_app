@@ -11,12 +11,16 @@ const makeEmpty = () => ({
   notes: '',
 })
 
-export default function Udhaar() {
+export default function Udhaar({ globalSearch = '' }) {
   const [items, setItems] = useState([])
   const [form, setForm] = useState(makeEmpty)
   const [editingId, setEditingId] = useState(null)
   const [filter, setFilter] = useState('all') // 'all' | 'pending' | 'settled'
-  const [search, setSearch] = useState('')
+  const [search, setSearch] = useState(globalSearch)
+
+  useEffect(() => {
+    setSearch(globalSearch)
+  }, [globalSearch])
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -110,7 +114,10 @@ export default function Udhaar() {
     if (!q) return true
     return (
       (i.person_name || '').toLowerCase().includes(q) ||
-      (i.notes || '').toLowerCase().includes(q)
+      (i.notes || '').toLowerCase().includes(q) ||
+      (i.direction || '').toLowerCase().includes(q) ||
+      (i.txn_date || '').toLowerCase().includes(q) ||
+      String(i.amount ?? '').includes(q)
     )
   })
 

@@ -4,7 +4,7 @@ import { currentMonth, monthRange } from '../utils/calc'
 import ExpenseForm from '../components/ExpenseForm'
 import ExpenseTable from '../components/ExpenseTable'
 
-export default function Expenses() {
+export default function Expenses({ globalSearch = '' }) {
   const [month, setMonth] = useState(currentMonth())
   const [expenses, setExpenses] = useState([])
   const [editing, setEditing] = useState(null)
@@ -67,6 +67,7 @@ export default function Expenses() {
               window.scrollTo({ top: 0, behavior: 'smooth' })
             }}
             month={month}
+            externalSearch={globalSearch}
           />
         )}
       </div>

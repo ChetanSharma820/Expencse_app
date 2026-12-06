@@ -19,7 +19,11 @@ export default function ExpenseTable({ expenses, onChange, onEdit, month, extern
       return (
         (e.title || '').toLowerCase().includes(q) ||
         (e.category || '').toLowerCase().includes(q) ||
-        (e.notes || '').toLowerCase().includes(q)
+        (e.notes || '').toLowerCase().includes(q) ||
+        (e.payment_mode || 'online').toLowerCase().includes(q) ||
+        (e.type || '').toLowerCase().includes(q) ||
+        (e.spent_on || '').toLowerCase().includes(q) ||
+        String(e.amount ?? '').includes(q)
       )
     })
     .sort((a, b) => {
