@@ -21,6 +21,13 @@ const makeEmptyIncome = () => ({
   notes: '',
 })
 
+const makeEmptyTransfer = () => ({
+  direction: 'online_to_cash',
+  amount: '',
+  transfer_date: todayISO(),
+  notes: '',
+})
+
 export default function IncomeCalendar({ globalSearch = '' }) {
   const [month, setMonth] = useState(currentMonth())
   const [selectedDate, setSelectedDate] = useState(todayISO())
@@ -28,7 +35,9 @@ export default function IncomeCalendar({ globalSearch = '' }) {
   const [incomes, setIncomes] = useState([])
   const [expenses, setExpenses] = useState([])
   const [udhaar, setUdhaar] = useState([])
+  const [transfers, setTransfers] = useState([])
   const [form, setForm] = useState(makeEmptyIncome)
+  const [transferForm, setTransferForm] = useState(makeEmptyTransfer)
   const [editingId, setEditingId] = useState(null)
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
@@ -37,7 +46,7 @@ export default function IncomeCalendar({ globalSearch = '' }) {
   const load = useCallback(async () => {
     setLoading(true)
     const { start, next } = monthRange(month)
-    const [incRes, expRes, udhRes] = await Promise.all([
+    const [incRes, expRes, udhRes, trRes] = await Promise.all([
       supabase
         .from('incomes')
         .select('*')
@@ -56,6 +65,12 @@ export default function IncomeCalendar({ globalSearch = '' }) {
         .gte('txn_date', start)
         .lt('txn_date', next)
         .order('txn_date', { ascending: false }),
+      supabase
+        .from('mode_transfers')
+        .select('*')
+        .gte('transfer_date', start)
+        .lt('transfer_date', next)
+        .order('transfer_date', { ascending: false }),
     ])
 
     const err = incRes.error || expRes.error || udhRes.error
@@ -65,6 +80,7 @@ export default function IncomeCalendar({ globalSearch = '' }) {
       setIncomes(incRes.data || [])
       setExpenses(expRes.data || [])
       setUdhaar(udhRes.data || [])
+      setTransfers(trRes.data || [])
       setError('')
     }
     setLoading(false)
@@ -120,6 +136,31 @@ export default function IncomeCalendar({ globalSearch = '' }) {
     load()
   }
 
+  async function handleTransferSubmit(e) {
+    e.preventDefault()
+    setBusy(true)
+    setError('')
+
+    const { error: dbErr } = await supabase.from('mode_transfers').insert({
+      direction: transferForm.direction,
+      amount: Number(transferForm.amount),
+      transfer_date: transferForm.transfer_date,
+      notes: transferForm.notes.trim() || null,
+    })
+
+    setBusy(false)
+    if (dbErr) return setError(dbErr.message)
+    setTransferForm(makeEmptyTransfer())
+    load()
+  }
+
+  async function removeTransfer(id) {
+    if (!window.confirm('Delete this conversion entry?')) return
+    const { error: dbErr } = await supabase.from('mode_transfers').delete().eq('id', id)
+    if (dbErr) return setError(dbErr.message)
+    load()
+  }
+
   function startEdit(item) {
     setEditingId(item.id)
     setForm({
@@ -137,6 +178,12 @@ export default function IncomeCalendar({ globalSearch = '' }) {
   const cashIncome = totalAmount(incomes.filter((i) => i.payment_mode === 'Cash'))
   const onlineIncome = totalAmount(incomes.filter((i) => (i.payment_mode || 'Online') === 'Online'))
   const totalExpense = totalAmount(expenses)
+  const cashExpense = totalAmount(expenses.filter((e) => e.payment_mode === 'Cash'))
+  const onlineExpense = totalAmount(expenses.filter((e) => (e.payment_mode || 'Online') === 'Online'))
+  const onlineToCash = totalAmount(transfers.filter((t) => t.direction === 'online_to_cash'))
+  const cashToOnline = totalAmount(transfers.filter((t) => t.direction === 'cash_to_online'))
+  const cashBalance = cashIncome - cashExpense + onlineToCash - cashToOnline
+  const onlineBalance = onlineIncome - onlineExpense - onlineToCash + cashToOnline
   const netBalance = totalIncome - totalExpense
 
   // Group daily totals for calendar cells
@@ -191,6 +238,16 @@ export default function IncomeCalendar({ globalSearch = '' }) {
         <div className="card stat">
           <small>Remaining Amount</small>
           <h2 className={netBalance < 0 ? 'text-danger' : 'text-success'}>{inr(netBalance)}</h2>
+          <small className="muted">
+            Cash Bal: {inr(cashBalance)} • Online Bal: {inr(onlineBalance)}
+          </small>
+        </div>
+        <div className="card stat">
+          <small>Mode Conversions ({month})</small>
+          <h2 className="stat-sm">{inr(onlineToCash + cashToOnline)}</h2>
+          <small className="muted">
+            Online→Cash: {inr(onlineToCash)} • Cash→Online: {inr(cashToOnline)}
+          </small>
         </div>
       </div>
 
@@ -253,6 +310,85 @@ export default function IncomeCalendar({ globalSearch = '' }) {
           {busy ? 'Saving...' : editingId ? 'Update Income' : 'Add Income'}
         </button>
         {error && <p className="error">{error}</p>}
+      </form>
+
+      <form className="card form" onSubmit={handleTransferSubmit}>
+        <h3>Convert Online ↔ Cash</h3>
+        <div className="form-grid">
+          <select
+            value={transferForm.direction}
+            onChange={(e) => setTransferForm((f) => ({ ...f, direction: e.target.value }))}
+          >
+            <option value="online_to_cash">Online → Cash (Withdraw)</option>
+            <option value="cash_to_online">Cash → Online (Deposit)</option>
+          </select>
+          <input
+            type="number"
+            step="0.01"
+            min="0"
+            placeholder="Amount (INR)"
+            value={transferForm.amount}
+            onChange={(e) => setTransferForm((f) => ({ ...f, amount: e.target.value }))}
+            required
+          />
+          <input
+            type="date"
+            value={transferForm.transfer_date}
+            onChange={(e) => setTransferForm((f) => ({ ...f, transfer_date: e.target.value }))}
+            required
+          />
+          <input
+            placeholder="Notes (e.g. ATM, Bank deposit)"
+            value={transferForm.notes}
+            onChange={(e) => setTransferForm((f) => ({ ...f, notes: e.target.value }))}
+          />
+        </div>
+        <button type="submit" disabled={busy}>
+          {busy ? 'Saving...' : 'Save Conversion'}
+        </button>
+
+        {transfers.length > 0 && (
+          <div className="table-wrap" style={{ marginTop: '8px' }}>
+            <table>
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Conversion</th>
+                  <th>Amount</th>
+                  <th>Notes</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {transfers.map((t) => (
+                  <tr key={t.id}>
+                    <td>{t.transfer_date}</td>
+                    <td>
+                      <span
+                        className={`badge ${
+                          t.direction === 'online_to_cash' ? 'badge-amber' : 'badge-green'
+                        }`}
+                      >
+                        {t.direction === 'online_to_cash' ? 'Online → Cash' : 'Cash → Online'}
+                      </span>
+                    </td>
+                    <td>{inr(t.amount)}</td>
+                    <td>{t.notes || '-'}</td>
+                    <td>
+                      <button
+                        type="button"
+                        className="danger btn-sm"
+                        onClick={() => removeTransfer(t.id)}
+                      >
+                        Delete
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </form>
 
       <div className="card">

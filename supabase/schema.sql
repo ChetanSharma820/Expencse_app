@@ -435,7 +435,26 @@ create policy "own udhaar" on public.udhaar
   using (user_id = auth.uid())
   with check (user_id = auth.uid());
 
--- 9. OPTIONAL: AUTO-ADD RECURRING EXPENSES ON 1ST OF EVERY MONTH
+-- 9. MODE TRANSFERS TABLE (Online <-> Cash conversion tracking)
+create table if not exists public.mode_transfers (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid references auth.users on delete cascade not null default auth.uid(),
+  direction text not null check (direction in ('online_to_cash', 'cash_to_online')),
+  amount numeric not null check (amount >= 0),
+  transfer_date date not null default current_date,
+  notes text,
+  created_at timestamptz default now()
+);
+
+alter table public.mode_transfers enable row level security;
+
+drop policy if exists "own mode_transfers" on public.mode_transfers;
+create policy "own mode_transfers" on public.mode_transfers
+  for all
+  using (user_id = auth.uid())
+  with check (user_id = auth.uid());
+
+-- 10. OPTIONAL: AUTO-ADD RECURRING EXPENSES ON 1ST OF EVERY MONTH
 -- First enable pg_cron in Supabase Dashboard -> Database -> Extensions -> pg_cron
 -- Then uncomment and run the block below:
 /*
