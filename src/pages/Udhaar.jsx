@@ -17,6 +17,9 @@ export default function Udhaar({ globalSearch = '' }) {
   const [editingId, setEditingId] = useState(null)
   const [filter, setFilter] = useState('all') // 'all' | 'pending' | 'settled'
   const [search, setSearch] = useState(globalSearch)
+  const [settlingItem, setSettlingItem] = useState(null)
+  const [settleMode, setSettleMode] = useState('Online')
+  const [info, setInfo] = useState('')
 
   useEffect(() => {
     setSearch(globalSearch)
@@ -75,11 +78,68 @@ export default function Udhaar({ globalSearch = '' }) {
   }
 
   async function toggleSettled(item) {
+    if (!item.is_settled) {
+      setSettlingItem(item)
+      setSettleMode('Online')
+      setInfo('')
+      setError('')
+      return
+    }
+
     const { error: dbErr } = await supabase
       .from('udhaar')
-      .update({ is_settled: !item.is_settled })
+      .update({ is_settled: false })
       .eq('id', item.id)
     if (dbErr) return setError(dbErr.message)
+    load()
+  }
+
+  async function confirmSettle(e) {
+    e.preventDefault()
+    if (!settlingItem) return
+    setBusy(true)
+    setError('')
+    setInfo('')
+
+    const { error: udhErr } = await supabase
+      .from('udhaar')
+      .update({ is_settled: true })
+      .eq('id', settlingItem.id)
+
+    if (udhErr) {
+      setBusy(false)
+      return setError(udhErr.message)
+    }
+
+    const today = todayISO()
+    if (settlingItem.direction === 'taken') {
+      const { error: expErr } = await supabase.from('expenses').insert({
+        title: `Len-Den Settled (Paid to ${settlingItem.person_name})`,
+        amount: Number(settlingItem.amount),
+        category: 'Other',
+        type: 'need',
+        payment_mode: settleMode,
+        spent_on: today,
+        notes: settlingItem.notes ? `Settled: ${settlingItem.notes}` : 'Len-Den settlement',
+      })
+      setBusy(false)
+      if (expErr) return setError(expErr.message)
+      setInfo(`Settled in ${settleMode} & added to Expenses/Transactions!`)
+    } else {
+      const { error: incErr } = await supabase.from('incomes').insert({
+        title: `Len-Den Settled (From ${settlingItem.person_name})`,
+        amount: Number(settlingItem.amount),
+        category: 'Other',
+        payment_mode: settleMode,
+        received_on: today,
+        notes: settlingItem.notes ? `Settled: ${settlingItem.notes}` : 'Len-Den settlement',
+      })
+      setBusy(false)
+      if (incErr) return setError(incErr.message)
+      setInfo(`Settled in ${settleMode} & added to Income!`)
+    }
+
+    setSettlingItem(null)
     load()
   }
 
@@ -196,8 +256,41 @@ export default function Udhaar({ globalSearch = '' }) {
         <button type="submit" disabled={busy}>
           {busy ? 'Saving...' : editingId ? 'Update Entry' : 'Add Entry'}
         </button>
+        {info && <p className="success-msg">{info}</p>}
         {error && <p className="error">{error}</p>}
       </form>
+
+      {settlingItem && (
+        <form className="card warn form" onSubmit={confirmSettle}>
+          <h3>
+            Settle Len-Den with {settlingItem.person_name} ({inr(settlingItem.amount)})
+          </h3>
+          <p className="muted" style={{ margin: 0 }}>
+            {settlingItem.direction === 'taken'
+              ? 'Select Cash or Online — this will be automatically added to Expenses / Transactions.'
+              : 'Select Cash or Online — this will be automatically added to Income.'}
+          </p>
+          <div className="form-extras">
+            <label className="inline-label">
+              Payment Mode:
+              <select value={settleMode} onChange={(e) => setSettleMode(e.target.value)}>
+                <option value="Online">Online</option>
+                <option value="Cash">Cash</option>
+              </select>
+            </label>
+            <button type="submit" disabled={busy}>
+              {busy ? 'Settling...' : 'Confirm Settle'}
+            </button>
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={() => setSettlingItem(null)}
+            >
+              Cancel
+            </button>
+          </div>
+        </form>
+      )}
 
       <div className="card">
         <div className="table-toolbar">
