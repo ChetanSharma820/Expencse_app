@@ -276,13 +276,21 @@ export default function Udhaar({ globalSearch = '' }) {
                 ? 'Select Cash or Online — this will be automatically added to Expenses / Transactions.'
                 : 'Select Cash or Online — this will be automatically added to Income.'}
             </p>
-            <label className="form" style={{ gap: '6px' }}>
+            <div className="form" style={{ gap: '8px' }}>
               <span className="stat-label">Payment Mode</span>
-              <select value={settleMode} onChange={(e) => setSettleMode(e.target.value)}>
-                <option value="Online">Online</option>
-                <option value="Cash">Cash</option>
-              </select>
-            </label>
+              <div className="mode-box-grid">
+                {['Cash', 'Online', 'Card'].map((mode) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    className={`mode-box ${settleMode === mode ? 'active' : ''}`}
+                    onClick={() => setSettleMode(mode)}
+                  >
+                    {mode}
+                  </button>
+                ))}
+              </div>
+            </div>
             <div className="form-extras" style={{ justifyContent: 'flex-end' }}>
               <button
                 type="button"

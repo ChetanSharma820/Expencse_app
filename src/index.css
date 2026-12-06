@@ -955,6 +955,33 @@ tbody tr:hover {
   border: 1px solid var(--border);
 }
 
+.mode-box-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+
+.mode-box {
+  background: var(--bg-app);
+  color: var(--text-primary);
+  border: 2px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 12px 8px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.mode-box:hover:not(:disabled) {
+  background: var(--primary-light);
+  border-color: var(--primary);
+}
+
+.mode-box.active {
+  background: var(--primary-light);
+  color: var(--primary);
+  border-color: var(--primary);
+}
+
 /* ==========================================================================
    Responsive Breakpoints (Tablet & Mobile)
    ========================================================================== */

@@ -11,7 +11,7 @@ create table if not exists public.expenses (
   amount numeric not null check (amount >= 0),
   category text not null,
   type text check (type in ('need', 'want', 'subscription')),
-  payment_mode text not null default 'Online' check (payment_mode in ('Cash', 'Online')),
+  payment_mode text not null default 'Online' check (payment_mode in ('Cash', 'Online', 'Card')),
   is_recurring boolean default false,
   last_used_on date,
   spent_on date not null default current_date,
@@ -397,7 +397,7 @@ create table if not exists public.incomes (
   title text not null,
   amount numeric not null check (amount >= 0),
   category text not null default 'Salary',
-  payment_mode text not null default 'Online' check (payment_mode in ('Cash', 'Online')),
+  payment_mode text not null default 'Online' check (payment_mode in ('Cash', 'Online', 'Card')),
   received_on date not null default current_date,
   notes text,
   created_at timestamptz default now()
