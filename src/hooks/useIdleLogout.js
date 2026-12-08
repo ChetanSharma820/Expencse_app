@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { supabase } from '../lib/supabaseClient'
 
-const IDLE_TIMEOUT_MS = 2 * 60 * 1000 // 2 minutes
+const IDLE_TIMEOUT_MS = 0 * 60 * 1000 // 2 minutes
 const ACTIVITY_EVENTS = ['mousemove', 'mousedown', 'keydown', 'scroll', 'touchstart', 'click']
 
 export function useIdleLogout(enabled, onIdleLogout) {
