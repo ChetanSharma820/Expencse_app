@@ -51,6 +51,7 @@ function Layout({
   search,
   onSearchChange,
   alerts = [],
+  onLogout,
 }) {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [notifOpen, setNotifOpen] = useState(false)
@@ -102,7 +103,7 @@ function Layout({
           <button
             type="button"
             className="sidebar-logout"
-            onClick={() => supabase.auth.signOut()}
+            onClick={onLogout}
           >
             <LogOut size={16} />
             <span>Logout</span>
@@ -186,7 +187,7 @@ function Layout({
 }
 
 export default function App() {
-  const { session, loading, isRecovery, clearRecovery } = useAuth()
+  const { session, loading, isRecovery, clearRecovery, logout } = useAuth()
   const profile = useProfile(session)
   const [selectedMonth, setSelectedMonth] = useState(currentMonth())
   const [search, setSearch] = useState('')
@@ -212,6 +213,7 @@ export default function App() {
       search={search}
       onSearchChange={setSearch}
       alerts={alerts}
+      onLogout={logout}
     >
       <Routes>
         <Route

@@ -27,5 +27,11 @@ export function useAuth() {
 
   const clearRecovery = () => setIsRecovery(false)
 
-  return { session, loading, isRecovery, clearRecovery }
+  const logout = async () => {
+    setIsRecovery(false)
+    setSession(null)
+    await supabase.auth.signOut({ scope: 'local' })
+  }
+
+  return { session, loading, isRecovery, clearRecovery, logout }
 }
