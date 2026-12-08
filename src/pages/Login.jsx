@@ -8,6 +8,7 @@ export default function Login({ initialMode = 'login', initialNotice = '', onCle
   const [displayName, setDisplayName] = useState('')
   const [mobileNo, setMobileNo] = useState('')
   const [email, setEmail] = useState('')
+  const [forgotIdentifier, setForgotIdentifier] = useState('')
   const [otpChannel, setOtpChannel] = useState('email') // 'email' | 'mobile'
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
@@ -144,20 +145,35 @@ export default function Login({ initialMode = 'login', initialNotice = '', onCle
     setError('')
     setInfo('')
 
-    const identifier = (otpChannel === 'mobile' ? mobileNo : email).trim()
+    const identifier = forgotIdentifier.trim()
+    const channel = identifier.includes('@') ? 'email' : 'mobile'
+    setOtpChannel(channel)
+
+    // 1. Generate and store 6-digit OTP in public.otp_codes
     const { data, error: otpErr } = await supabase.rpc('generate_user_otp', {
       p_identifier: identifier,
-      p_channel: otpChannel,
+      p_channel: channel,
     })
-    setBusy(false)
 
     if (otpErr || !data || data.length === 0) {
-      return setError(otpErr ? otpErr.message : 'No account found for this email/mobile.')
+      setBusy(false)
+      return setError(otpErr ? otpErr.message : 'No account found for this email or mobile number.')
     }
 
-    setInfo(
-      `OTP generated for your ${otpChannel} (${identifier}). Enter the 6-digit OTP from otp_codes / your ${otpChannel} below.`
-    )
+    // 2. Deliver the generated OTP via Edge Function (Resend for email / Fast2SMS or Twilio for mobile)
+    const { data: fnData, error: fnErr } = await supabase.functions.invoke('send-otp', {
+      body: { identifier, channel },
+    })
+
+    setBusy(false)
+
+    if (!fnErr && fnData?.delivered) {
+      setInfo(`6-digit OTP sent to your ${channel} (${identifier}). Enter it below.`)
+    } else {
+      setInfo(
+        `OTP generated for ${identifier}. (Deploy Edge Function send-otp with Resend/Fast2SMS/Twilio secrets for live ${channel} delivery, or check otp_codes table.)`
+      )
+    }
     setMode('verify_otp')
   }
 
@@ -167,7 +183,7 @@ export default function Login({ initialMode = 'login', initialNotice = '', onCle
     setError('')
     setInfo('')
 
-    const identifier = (otpChannel === 'mobile' ? mobileNo : email).trim()
+    const identifier = forgotIdentifier.trim()
     const { data: matched, error: otpError } = await supabase.rpc('verify_user_otp', {
       p_identifier: identifier,
       p_channel: otpChannel,
@@ -195,7 +211,7 @@ export default function Login({ initialMode = 'login', initialNotice = '', onCle
     }
 
     setBusy(true)
-    const identifier = (otpChannel === 'mobile' ? mobileNo : email).trim()
+    const identifier = forgotIdentifier.trim()
 
     if (otp.trim()) {
       const { data: updated, error: resetErr } = await supabase.rpc('reset_profile_password', {
@@ -352,40 +368,16 @@ export default function Login({ initialMode = 'login', initialNotice = '', onCle
 
       {mode === 'forgot' && (
         <form className="form" onSubmit={handleSendOtp}>
-          <p className="muted">Choose where to receive your password reset OTP:</p>
-          <div className="auth-tabs">
-            <button
-              type="button"
-              className={otpChannel === 'email' ? 'tab-btn active' : 'tab-btn'}
-              onClick={() => setOtpChannel('email')}
-            >
-              Email OTP
-            </button>
-            <button
-              type="button"
-              className={otpChannel === 'mobile' ? 'tab-btn active' : 'tab-btn'}
-              onClick={() => setOtpChannel('mobile')}
-            >
-              Mobile OTP
-            </button>
-          </div>
-          {otpChannel === 'email' ? (
-            <input
-              type="email"
-              placeholder="Registered Email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-            />
-          ) : (
-            <input
-              type="tel"
-              placeholder="Registered Mobile (+919876543210)"
-              value={mobileNo}
-              onChange={(e) => setMobileNo(e.target.value)}
-              required
-            />
-          )}
+          <p className="muted">
+            Enter your registered <b>Email</b> or <b>Mobile Number</b>. An OTP will be sent there automatically.
+          </p>
+          <input
+            type="text"
+            placeholder="Registered Email or Mobile Number"
+            value={forgotIdentifier}
+            onChange={(e) => setForgotIdentifier(e.target.value)}
+            required
+          />
           <button type="submit" disabled={busy}>
             {busy ? 'Sending OTP...' : 'Send OTP'}
           </button>
@@ -402,7 +394,7 @@ export default function Login({ initialMode = 'login', initialNotice = '', onCle
       {mode === 'verify_otp' && (
         <form className="form" onSubmit={handleVerifyOtp}>
           <p className="muted">
-            Enter the 6-digit OTP sent to <b>{otpChannel === 'mobile' ? mobileNo : email}</b>.
+            Enter the 6-digit OTP sent to <b>{forgotIdentifier}</b>.
           </p>
           <input
             type="text"

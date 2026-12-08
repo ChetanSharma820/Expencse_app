@@ -390,6 +390,10 @@ begin
 end;
 $$;
 
+grant execute on function public.generate_user_otp(text, text) to anon, authenticated;
+grant execute on function public.verify_user_otp(text, text, text) to anon, authenticated;
+grant execute on function public.reset_profile_password(text, text, text, text) to anon, authenticated;
+
 -- 7. INCOMES TABLE (Date-wise Income tracking)
 create table if not exists public.incomes (
   id uuid primary key default gen_random_uuid(),
