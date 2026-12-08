@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabaseClient'
 
-export default function Login({ initialMode = 'login', onPasswordUpdated }) {
+export default function Login({ initialMode = 'login', initialNotice = '', onClearNotice, onPasswordUpdated }) {
   const navigate = useNavigate()
   const [mode, setMode] = useState(initialMode) // 'login' | 'signup' | 'forgot' | 'verify_otp' | 'new_password'
   const [displayName, setDisplayName] = useState('')
@@ -14,7 +14,7 @@ export default function Login({ initialMode = 'login', onPasswordUpdated }) {
   const [otp, setOtp] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState('')
-  const [info, setInfo] = useState('')
+  const [info, setInfo] = useState(initialNotice)
   const [needsConfirm, setNeedsConfirm] = useState(false)
   const [busy, setBusy] = useState(false)
 
@@ -22,11 +22,16 @@ export default function Login({ initialMode = 'login', onPasswordUpdated }) {
     setMode(initialMode)
   }, [initialMode])
 
+  useEffect(() => {
+    if (initialNotice) setInfo(initialNotice)
+  }, [initialNotice])
+
   const switchMode = (nextMode) => {
     setMode(nextMode)
     setError('')
     setInfo('')
     setNeedsConfirm(false)
+    if (onClearNotice) onClearNotice()
   }
 
   async function handleLogin(e) {
@@ -68,6 +73,8 @@ export default function Login({ initialMode = 'login', onPasswordUpdated }) {
     }
 
     setBusy(false)
+    if (onClearNotice) onClearNotice()
+    if (onClearNotice) onClearNotice()
     navigate('/', { replace: true })
   }
 
@@ -127,6 +134,7 @@ export default function Login({ initialMode = 'login', onPasswordUpdated }) {
       return
     }
 
+    if (onClearNotice) onClearNotice()
     navigate('/', { replace: true })
   }
 
