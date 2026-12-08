@@ -18,6 +18,7 @@ import {
 } from 'lucide-react'
 import { useAuth } from './hooks/useAuth'
 import { useProfile } from './hooks/useProfile'
+import { useIdleLogout } from './hooks/useIdleLogout'
 import { supabase } from './lib/supabaseClient'
 import { currentMonth } from './utils/calc'
 import Login from './pages/Login'
@@ -192,12 +193,20 @@ export default function App() {
   const [selectedMonth, setSelectedMonth] = useState(currentMonth())
   const [search, setSearch] = useState('')
   const [alerts, setAlerts] = useState([])
+  const [idleNotice, setIdleNotice] = useState('')
+
+  useIdleLogout(Boolean(session && !isRecovery), async () => {
+    await logout()
+    setIdleNotice('You were automatically logged out after 2 minutes of inactivity.')
+  })
 
   if (loading) return <p className="center">Loading...</p>
   if (!session || isRecovery) {
     return (
       <Login
         initialMode={isRecovery ? 'new_password' : 'login'}
+        initialNotice={idleNotice}
+        onClearNotice={() => setIdleNotice('')}
         onPasswordUpdated={clearRecovery}
       />
     )
