@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
-import { TrendingUp, TrendingDown, PiggyBank, ShieldCheck } from 'lucide-react'
+import { TrendingUp, TrendingDown, PiggyBank, ShieldCheck, CalendarClock } from 'lucide-react'
 import { supabase } from '../lib/supabaseClient'
 import {
   currentMonth,
   monthRange,
   prevMonth,
   pctChange,
+  remainingDaysInMonth,
   sixMonthsStart,
   totalAmount,
   byCategory,
@@ -100,6 +101,9 @@ export default function Dashboard({ selectedMonth, globalSearch = '', onAlertsCh
   const remainingAmount = totalInc - totalExp
   // Savings = Last month's remaining amount (prevMonth Income - prevMonth Expenses)
   const lastMonthSavings = prevInc - prevExp
+  // Per-day safe spend = Remaining Amount / days left in month (including today)
+  const daysLeft = remainingDaysInMonth(month)
+  const perDaySpend = daysLeft > 0 ? Math.max(0, Math.floor(remainingAmount / daysLeft)) : 0
 
   const status = budgetStatus(expenses, budgets)
   const totalLimit = status.reduce((s, b) => s + b.limit, 0)
@@ -171,6 +175,23 @@ export default function Dashboard({ selectedMonth, globalSearch = '', onAlertsCh
           <span className="stat-sub">
             Income − Expenses ({month})
             {totalLimit > 0 ? ` • Budget left: ${inr(budgetLeft)}` : ''}
+          </span>
+        </div>
+
+        <div className="stat-card accent-blue">
+          <div className="stat-top">
+            <span className="stat-label">Daily Spend Limit</span>
+            <span className="stat-icon icon-blue">
+              <CalendarClock size={18} />
+            </span>
+          </div>
+          <h2 className={`stat-value ${remainingAmount <= 0 ? 'text-danger' : 'text-primary'}`}>
+            {inr(perDaySpend)}/day
+          </h2>
+          <span className="stat-sub">
+            {daysLeft > 0
+              ? `${daysLeft} days left in ${month}`
+              : `Month ${month} ended`}
           </span>
         </div>
       </div>

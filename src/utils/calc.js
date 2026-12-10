@@ -95,6 +95,16 @@ export function monthlyIncomeExpenseSeries(incomes, expenses, ym) {
   })
 }
 
+export function remainingDaysInMonth(ym) {
+  const [y, m] = ym.split('-').map(Number)
+  const totalDays = new Date(y, m, 0).getDate()
+  const curr = currentMonth()
+  if (ym < curr) return 0
+  if (ym > curr) return totalDays
+  const todayDate = new Date().getDate()
+  return Math.max(1, totalDays - todayDate + 1)
+}
+
 export function sixMonthsStart(ym) {
   const [y, m] = ym.split('-').map(Number)
   const d = new Date(y, m - 6, 1)
